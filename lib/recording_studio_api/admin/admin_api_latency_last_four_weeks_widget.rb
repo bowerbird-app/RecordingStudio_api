@@ -12,8 +12,8 @@ module RecordingStudioApi
         type :chart
         title "API latency"
         description "Site-wide p95 API response time for the last 4 weeks."
-        value { |context| "#{RecordingStudioApi::Admin::AdminApiLatencyLastFourWeeksWidget.p95_duration_ms(context)} ms" }
-        metadata { { period_label: "Last 4 weeks" } }
+        value { |context| RecordingStudioApi::Admin::AdminApiLatencyLastFourWeeksWidget.p95_duration_ms(context) }
+        metadata { { period_label: "Last 4 weeks", unit_label: "ms" } }
         change_good_when :down
         change do |context|
           current = RecordingStudioApi::Admin::AdminApiLatencyLastFourWeeksWidget.p95_duration_ms(context)

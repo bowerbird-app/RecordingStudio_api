@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.24.1] - 2026-11-30
+
+### Fixed
+- The Admin API latency widget value is the numeric p95 duration in milliseconds. `metadata[:unit_label]` is `ms` and `metadata[:period_label]` stays `Last 4 weeks`, so Recording Studio Admin can compact the number.
+
+### Upgrade notes
+- Bump to `1.24.1`. No migration.
+- Read the latency widget unit from `metadata[:unit_label]`. The value is the p95 duration as a number.
+- See [UPGRADING.md](UPGRADING.md).
+
 ## [1.24.0] - 2026-11-26
 
 ### Added
@@ -1781,7 +1791,8 @@ relationship migration steps.
 ### Removed
 - Built-in mobile OAuth authorization-code, PKCE, and refresh-token support; host applications can integrate external bearer-token authenticators instead
 
-[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_api/compare/v1.24.0...HEAD
+[Unreleased]: https://github.com/bowerbird-app/RecordingStudio_api/compare/v1.24.1...HEAD
+[1.24.1]: https://github.com/bowerbird-app/RecordingStudio_api/compare/v1.24.0...v1.24.1
 [1.24.0]: https://github.com/bowerbird-app/RecordingStudio_api/compare/v1.23.0...v1.24.0
 [1.23.0]: https://github.com/bowerbird-app/RecordingStudio_api/compare/v1.22.0...v1.23.0
 [1.22.0]: https://github.com/bowerbird-app/RecordingStudio_api/compare/v1.21.7...v1.22.0
