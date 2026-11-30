@@ -24,7 +24,7 @@ module RecordingStudioApi
 
     def resolved_action_for_ui(action_name, api:, version:, recordable_type: nil)
       resource = resource_operation_for_ui(action_name, api: api, recordable_type: recordable_type)
-      return resource if resource&.ui
+      return resource if resource
 
       capability_action(action_name, version: version, api: api) || registered_endpoint(action_name, api: api)
     end

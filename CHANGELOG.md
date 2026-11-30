@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.25.0] - 2026-11-30
 
 ### Added
-- `register_recordable_type_api` operations may carry `ui:` the same way endpoints and capability actions do. `RecordingStudioApi.ui_for` and `actions_for_ui` return that widget id. Lookups without `ui:` stay `nil`. Endpoints and capability actions are unchanged. Changing a widget id needs a restart in development (`merge_operation_uis` ignores reload, the same as operations today).
+- `register_recordable_type_api` operations may carry `ui:` the same way endpoints and capability actions do. `RecordingStudioApi.ui_for` and `actions_for_ui` return that widget id. Lookups without `ui:` stay `nil`. Endpoints and capability actions are unchanged. Changing a widget id on reload raises `ConfigurationError` until the process restarts.
 
 ### Upgrade notes
 - Bump to `1.25.0`. No migration. Existing `operations: %i[index show]` registrations stay the same.

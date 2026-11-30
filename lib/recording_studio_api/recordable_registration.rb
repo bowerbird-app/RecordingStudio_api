@@ -111,8 +111,8 @@ module RecordingStudioApi
                                             auto_capability_actions_supplied
                                           end
       @metrics_supplied = metrics_supplied.nil? ? !metrics.nil? : metrics_supplied
-      @operations, parsed_uis = normalize_operations(operations)
-      @operation_uis = (operation_uis || parsed_uis).slice(*@operations).freeze
+      @operations = normalize_operations(operation_entries(operations).map { |name, _options| name }.presence)
+      @operation_uis = (operation_uis || normalize_operation_uis(operations)).slice(*@operations).freeze
       @capability_actions = normalize_capability_actions(capability_actions)
       @auto_capability_actions = normalize_auto_capability_actions(auto_capability_actions)
       @metric_names = normalize_metric_names(metrics)
@@ -467,15 +467,15 @@ module RecordingStudioApi
     end
 
     def normalize_operations(value)
-      names = []
+      (Array(value).presence || DEFAULT_OPERATIONS).map { |operation| operation.to_s.to_sym }.uniq.sort.freeze
+    end
+
+    def normalize_operation_uis(value)
       uis = {}
       operation_entries(value).each do |operation, options|
-        name = operation.to_s.to_sym
-        names << name
-        apply_operation_ui!(uis, name, options)
+        apply_operation_ui!(uis, operation.to_s.to_sym, options)
       end
-
-      [(names.presence || DEFAULT_OPERATIONS).uniq.sort.freeze, uis]
+      uis
     end
 
     def operation_entries(value)
