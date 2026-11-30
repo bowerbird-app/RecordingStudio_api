@@ -1,5 +1,13 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.24.1
+
+The Admin API latency widget reports p95 as a number. No migration.
+
+1. Bump the host gem to `1.24.1`. Gemspec ranges stay the same.
+2. `widgets.recording_studio_api.admin.api_latency_last_four_weeks` returns the p95 duration as a number. The unit is `metadata[:unit_label]` (`ms`). `period_label` stays `Last 4 weeks`. Recording Studio Admin compacts that number and shows the unit beside it.
+3. Compare [v1.24.0...v1.24.1](https://github.com/bowerbird-app/RecordingStudio_api/compare/v1.24.0...v1.24.1).
+
 ## Upgrading to 1.24.0
 
 Id writes can pass `owns_scoping: true`. No migration. Reads stay as they were in 1.23.0.
