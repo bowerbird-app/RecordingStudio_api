@@ -2,6 +2,7 @@
 
 require "recording_studio_api/version"
 require "recording_studio_api/ui_widget_id"
+require "recording_studio_api/ui_lookup"
 require "recording_studio_accessible"
 require "recording_studio_trashable/query"
 require "recording_studio_logs"
@@ -93,6 +94,7 @@ require "recording_studio_api/metrics/endpoints"
 module RecordingStudioApi
   class << self
     include OpenapiHelpers
+    include UiLookup
 
     def configuration
       @configuration ||= Configuration.new
@@ -287,21 +289,6 @@ module RecordingStudioApi
 
     def register_recording_studio_admin!
       Admin.register!
-    end
-
-    def ui_for(action_name, api: :public, version: nil)
-      resolved_action_for_ui(action_name, api: api, version: version)&.ui
-    end
-
-    def actions_for_ui(widget_id, api: :public, version: nil)
-      id = UiWidgetId.normalize(widget_id, name: "ui")
-      return [] if id.blank?
-
-      definition = configuration.fetch_api(api)
-      profile = api_version_profile_for(version, api: api)
-
-      definition.action_registry.all(profile: profile).select { |action| action.ui == id } +
-        definition.registered_endpoint_registry.all.select { |endpoint| endpoint.ui == id }
     end
 
     def capability_action(name, version: nil, api: :public)
@@ -556,10 +543,6 @@ module RecordingStudioApi
     end
 
     private
-
-    def resolved_action_for_ui(action_name, api:, version:)
-      capability_action(action_name, version: version, api: api) || registered_endpoint(action_name, api: api)
-    end
 
     def normalize_documentation_mount_path(value, allow_root: true)
       path = value.to_s.strip

@@ -27,7 +27,7 @@ see [UPGRADING.md](UPGRADING.md).
 - OAuth user writes use `access_grant.actor` (the signed-in person) as the event actor and store the API client as `impersonator`; they also store `authorized_by_type` and `authorized_by_id` on the event. A `client_credentials` grant with no user still writes as the API client.
 - capability-backed action registry with automatic action exposure when a recordable type enables that capability
 - `register_endpoint` for named JSON endpoints that are not a recordable collection
-- optional `ui:` widget id on those registrations, plus `ui_for` / `actions_for_ui` lookups
+- optional `ui:` widget id on those registrations, on a resource operation in `operations:`, plus `ui_for` / `actions_for_ui` lookups
 - optional `sensitive:` on type operations, capability actions, and named endpoints, plus `lookup` for the registered handler, input contract, and output schema
 - site-wide API usage metrics on the operations API via Recording Studio Metrics
 - preserved template reference material in `docs/gem_template/`
@@ -1278,7 +1278,8 @@ the OpenAPI operation.
 `operations` controls which standard resource operations are exposed for that recordable type.
 It accepts any of `:index`, `:show`, `:create`, `:update`, and `:destroy`; when omitted, all five
 remain available for backward compatibility. For a collection-only resource, use
-`operations: %i[index]`. Disabled operations are rejected by the API and omitted from OpenAPI.
+`operations: %i[index]`. A hash entry may pass `ui:` (`show: { ui: "presskits.card" }`).
+Disabled operations are rejected by the API and omitted from OpenAPI.
 
 `capability_actions` names extra member actions for that type. A capability action
 requires a registered API action handler and the underlying Recording Studio capability on
@@ -1554,8 +1555,19 @@ RecordingStudioApi.register_capability_action(
   ui: "presskits.editor"
 )
 
+RecordingStudioApi.register_recordable_type_api(
+  "PressKit",
+  operations: {
+    index: true,
+    show: { ui: "presskits.card" }
+  }
+)
+
 RecordingStudioApi.ui_for("presskits.edit", api: :public, version: "v1")
 # => "presskits.editor"
+
+RecordingStudioApi.ui_for(:show, api: :public, recordable_type: "PressKit")
+# => "presskits.card"
 
 RecordingStudioApi.actions_for_ui("presskits.editor", api: :public, version: "v1")
 # => matching endpoint and capability-action objects for that API and version

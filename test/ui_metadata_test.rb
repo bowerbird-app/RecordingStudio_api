@@ -209,4 +209,63 @@ class UiMetadataTest < Minitest::Test
     end
     assert_equal "ui must be a string widget id for echo", error.message
   end
+
+  def test_ui_for_returns_registered_widget_id_for_a_resource_operation
+    RecordingStudioApi.register_recordable_type_api(
+      "PressKit",
+      operations: { index: true, show: { ui: "presskits.card" } }
+    )
+
+    assert_equal "presskits.card", RecordingStudioApi.ui_for(:show, recordable_type: "PressKit")
+    assert_equal "presskits.card", RecordingStudioApi.ui_for("show", recordable_type: "PressKit")
+    assert_nil RecordingStudioApi.ui_for(:show)
+    assert_nil RecordingStudioApi.ui_for(:index, recordable_type: "PressKit")
+    assert_equal ["show"], RecordingStudioApi.actions_for_ui("presskits.card").map(&:name)
+    assert_equal ["PressKit"], RecordingStudioApi.actions_for_ui("presskits.card").map(&:recordable_type)
+  end
+
+  def test_resource_operations_without_ui_return_nil
+    RecordingStudioApi.register_recordable_type_api("PressKit", operations: %i[index show])
+
+    assert_nil RecordingStudioApi.ui_for(:show, recordable_type: "PressKit")
+    assert_nil RecordingStudioApi.ui_for(:index, recordable_type: "PressKit")
+    assert_empty RecordingStudioApi.actions_for_ui("presskits.card")
+  end
+
+  def test_resource_operation_ui_does_not_change_endpoint_or_capability_lookups
+    RecordingStudioApi.register_recordable_type_api(
+      "PressKit",
+      operations: { show: { ui: "presskits.card" } }
+    )
+    RecordingStudioApi.register_endpoint(
+      "presskits.edit",
+      http_verb: :patch,
+      path: "presskits/:id",
+      scope_id: false,
+      required_role: :edit,
+      handler: ->(_context) { :ok },
+      ui: "presskits.editor"
+    )
+    RecordingStudioApi.register_capability_action(
+      :update_presskit,
+      capability: :presskits,
+      handler: ->(_context) { :ok },
+      ui: "presskits.editor"
+    )
+
+    assert_equal "presskits.editor", RecordingStudioApi.ui_for("presskits.edit")
+    assert_equal "presskits.editor", RecordingStudioApi.ui_for(:update_presskit)
+    assert_equal "presskits.card", RecordingStudioApi.ui_for(:show, recordable_type: "PressKit")
+    assert_equal ["update_presskit", "presskits.edit"], RecordingStudioApi.actions_for_ui("presskits.editor").map(&:name)
+  end
+
+  def test_blank_resource_operation_ui_is_rejected
+    error = assert_raises(RecordingStudioApi::ConfigurationError) do
+      RecordingStudioApi.register_recordable_type_api(
+        "PressKit",
+        operations: { show: { ui: " " } }
+      )
+    end
+    assert_equal "ui must be a string widget id for PressKit show", error.message
+  end
 end

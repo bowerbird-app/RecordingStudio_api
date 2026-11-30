@@ -1,5 +1,36 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.25.0
+
+Resource operations may name a widget id. No migration. Registrations that omit `ui:` stay as they were in 1.24.0.
+
+1. Bump the host gem to `1.25.0`. Gemspec ranges stay the same.
+2. Pass `ui:` on a resource operation when an MCP App should open a widget for that type's CRUD operation. A list of symbols is still valid and stores no widget id:
+
+   ```ruby
+   RecordingStudioApi.register_recordable_type_api(
+     "PressKit",
+     operations: {
+       index: true,
+       show: { ui: "presskits.card" }
+     }
+   )
+   ```
+
+3. Look the string up with the operation name, the recordable type, and the same named API as other lookups. Version profiles do not apply to resource operations:
+
+   ```ruby
+   RecordingStudioApi.ui_for(:show, api: :public, recordable_type: "PressKit")
+   RecordingStudioApi.actions_for_ui("presskits.card", api: :public)
+   ```
+
+4. MCP named tools still have their own names (`show_press_kit`). `ui_for` keys off the API operation (`:show`) plus `recordable_type:`, not the MCP tool name. Endpoints and capability actions keep looking up by their registered names.
+5. Do not put widget HTML or component classes in this gem.
+6. Compare [v1.24.1...v1.25.0](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.24.1...v1.25.0).
+
+If you are still on `1.24.0` or older, complete
+[Upgrading to 1.24.1](#upgrading-to-1241) first.
+
 ## Upgrading to 1.24.1
 
 The Admin API latency widget reports p95 as a number. No migration.
