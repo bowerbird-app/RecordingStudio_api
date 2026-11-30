@@ -51,6 +51,10 @@ module RecordingStudioApi
       @mutex.synchronize { @registrations[recordable_type.to_s] }
     end
 
+    def all
+      @mutex.synchronize { @registrations.values.dup }
+    end
+
     def to_h
       @mutex.synchronize { @registrations.transform_values(&:as_json) }
     end
@@ -155,10 +159,20 @@ module RecordingStudioApi
       end
     end
 
+    def merge_operation_uis(existing, incoming)
+      existing.operation_uis.merge(incoming.operation_uis) do |operation, established, replacement|
+        next established if established == replacement
+
+        raise ConfigurationError,
+              "Operation ui cannot be redefined incompatibly for #{incoming.recordable_type} #{operation}"
+      end
+    end
+
     def merged_explicit_sets(existing, incoming)
       {
         operations: merge_explicit_set("operations", existing.operations, incoming.operations,
                                        existing.operations_supplied?, incoming.operations_supplied?),
+        operation_uis: merge_operation_uis(existing, incoming),
         capability_actions: merge_explicit_set("capability actions", existing.capability_actions, incoming.capability_actions,
                                                existing.capability_actions_supplied?, incoming.capability_actions_supplied?),
         auto_capability_actions: merge_explicit_set(

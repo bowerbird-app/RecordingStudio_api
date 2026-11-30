@@ -1,8 +1,11 @@
 # frozen_string_literal: true
 
 require_relative "default_list_order"
+require_relative "ui_widget_id"
 
 module RecordingStudioApi
+  ResourceOperationUi = Data.define(:name, :recordable_type, :ui)
+
   class RecordableRegistration
     DEFAULT_OPERATIONS = %i[index show create update destroy].freeze
     RELATIONSHIP_SOURCES = %i[children custom].freeze
@@ -78,7 +81,7 @@ module RecordingStudioApi
 
     attr_reader :recordable_type, :public_name, :serializer, :output_keys, :fields, :openapi,
                 :sortable_attributes, :writable_attributes, :immutable_fields, :relationships,
-                :immutable_relationships, :operations, :capability_actions, :auto_capability_actions, :metric_names,
+                :immutable_relationships, :operations, :operation_uis, :capability_actions, :auto_capability_actions, :metric_names,
                 :default_order, :sensitive_operations, :create_parent, :parent_resolver
 
     def initialize(recordable_type:, serializer: nil, output_keys: nil, fields: nil, openapi: nil,
@@ -88,7 +91,7 @@ module RecordingStudioApi
                    capability_actions_supplied: nil, auto_capability_actions_supplied: nil, metrics_supplied: nil,
                    public_name: nil, public_name_supplied: nil, default_order: nil, default_order_supplied: nil,
                    sensitive: nil, sensitive_supplied: nil, create_parent: nil, create_parent_supplied: nil,
-                   parent_resolver: nil)
+                   parent_resolver: nil, operation_uis: nil)
       @recordable_type = recordable_type.to_s
       assign_public_name(public_name, public_name_supplied)
       @serializer = serializer
@@ -108,7 +111,8 @@ module RecordingStudioApi
                                             auto_capability_actions_supplied
                                           end
       @metrics_supplied = metrics_supplied.nil? ? !metrics.nil? : metrics_supplied
-      @operations = normalize_operations(operations)
+      @operations = normalize_operations(operation_entries(operations).map { |name, _options| name }.presence)
+      @operation_uis = (operation_uis || normalize_operation_uis(operations)).slice(*@operations).freeze
       @capability_actions = normalize_capability_actions(capability_actions)
       @auto_capability_actions = normalize_auto_capability_actions(auto_capability_actions)
       @metric_names = normalize_metric_names(metrics)
@@ -197,6 +201,23 @@ module RecordingStudioApi
 
     def supports_operation?(operation)
       operations.include?(operation.to_sym)
+    end
+
+    def ui_for_operation(operation)
+      operation_uis[operation.to_sym]
+    end
+
+    def resource_operation_ui(operation)
+      return unless supports_operation?(operation)
+
+      widget_id = ui_for_operation(operation)
+      return unless widget_id
+
+      ResourceOperationUi.new(
+        name: operation.to_s,
+        recordable_type: recordable_type,
+        ui: widget_id
+      )
     end
 
     def supports_capability_action?(action)
@@ -447,6 +468,38 @@ module RecordingStudioApi
 
     def normalize_operations(value)
       (Array(value).presence || DEFAULT_OPERATIONS).map { |operation| operation.to_s.to_sym }.uniq.sort.freeze
+    end
+
+    def normalize_operation_uis(value)
+      uis = {}
+      operation_entries(value).each do |operation, options|
+        apply_operation_ui!(uis, operation.to_s.to_sym, options)
+      end
+      uis
+    end
+
+    def operation_entries(value)
+      return [] if value.nil?
+      return value if value.is_a?(Hash)
+
+      Array(value).flat_map { |entry| entry.is_a?(Hash) ? entry.to_a : [[entry, true]] }
+    end
+
+    def apply_operation_ui!(uis, name, options)
+      return if options == true || options.nil?
+
+      unless options.is_a?(Hash)
+        raise ConfigurationError, "operation options must be true or a hash for #{recordable_type} #{name}"
+      end
+
+      normalized = options.to_h.transform_keys(&:to_sym)
+      unknown = normalized.keys - [:ui]
+      if unknown.any?
+        raise ConfigurationError, "Unsupported operation options for #{recordable_type} #{name}: #{unknown.join(', ')}"
+      end
+      return unless normalized.key?(:ui)
+
+      uis[name] = UiWidgetId.normalize(normalized[:ui], name: "#{recordable_type} #{name}")
     end
 
     def normalize_sensitive_operations(value)
