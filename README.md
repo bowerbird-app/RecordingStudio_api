@@ -1279,6 +1279,7 @@ the OpenAPI operation.
 It accepts any of `:index`, `:show`, `:create`, `:update`, and `:destroy`; when omitted, all five
 remain available for backward compatibility. For a collection-only resource, use
 `operations: %i[index]`. A hash entry may pass `ui:` (`show: { ui: "presskits.card" }`).
+Changing that widget id needs a restart in development. Reload keeps the first id, the same as the operations allowlist.
 Disabled operations are rejected by the API and omitted from OpenAPI.
 
 `capability_actions` names extra member actions for that type. A capability action

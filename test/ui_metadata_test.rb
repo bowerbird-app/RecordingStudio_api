@@ -232,6 +232,60 @@ class UiMetadataTest < Minitest::Test
     assert_empty RecordingStudioApi.actions_for_ui("presskits.card")
   end
 
+  def test_resource_operation_without_ui_falls_back_to_same_name_capability_widget
+    RecordingStudioApi.register_recordable_type_api("PressKit", operations: %i[index show])
+    RecordingStudioApi.register_capability_action(
+      :show,
+      capability: :presskits,
+      handler: ->(_context) { :ok },
+      ui: "presskits.editor"
+    )
+
+    assert_equal "presskits.editor", RecordingStudioApi.ui_for(:show, recordable_type: "PressKit")
+    assert_equal "presskits.editor", RecordingStudioApi.ui_for(:show)
+  end
+
+  def test_ui_for_returns_nil_when_action_name_is_blank
+    RecordingStudioApi.register_recordable_type_api("PressKit", operations: { show: { ui: "presskits.card" } })
+
+    assert_nil RecordingStudioApi.ui_for(nil, recordable_type: "PressKit")
+    assert_nil RecordingStudioApi.ui_for("", recordable_type: "PressKit")
+  end
+
+  def test_mixed_operations_list_accepts_a_hash_entry_with_ui
+    RecordingStudioApi.register_recordable_type_api(
+      "PressKit",
+      operations: [:index, { show: { ui: "presskits.card" } }]
+    )
+
+    registration = RecordingStudioApi.recordable_registration_for("PressKit")
+    assert_equal %i[index show], registration.operations
+    assert_equal "presskits.card", RecordingStudioApi.ui_for(:show, recordable_type: "PressKit")
+    assert_nil RecordingStudioApi.ui_for(:index, recordable_type: "PressKit")
+  end
+
+  def test_unknown_operation_option_keys_are_rejected
+    error = assert_raises(RecordingStudioApi::ConfigurationError) do
+      RecordingStudioApi.register_recordable_type_api(
+        "PressKit",
+        operations: { show: { ui: "presskits.card", extra: true } }
+      )
+    end
+    assert_equal "Unsupported operation options for PressKit show: extra", error.message
+  end
+
+  def test_non_hash_operation_options_must_be_true
+    false_error = assert_raises(RecordingStudioApi::ConfigurationError) do
+      RecordingStudioApi.register_recordable_type_api("PressKit", operations: { show: false })
+    end
+    assert_equal "operation options must be true or a hash for PressKit show", false_error.message
+
+    string_error = assert_raises(RecordingStudioApi::ConfigurationError) do
+      RecordingStudioApi.register_recordable_type_api("PressKit", operations: { show: "id" })
+    end
+    assert_equal "operation options must be true or a hash for PressKit show", string_error.message
+  end
+
   def test_resource_operation_ui_does_not_change_endpoint_or_capability_lookups
     RecordingStudioApi.register_recordable_type_api(
       "PressKit",

@@ -210,10 +210,13 @@ module RecordingStudioApi
     def resource_operation_ui(operation)
       return unless supports_operation?(operation)
 
+      widget_id = ui_for_operation(operation)
+      return unless widget_id
+
       ResourceOperationUi.new(
         name: operation.to_s,
         recordable_type: recordable_type,
-        ui: ui_for_operation(operation)
+        ui: widget_id
       )
     end
 
@@ -486,7 +489,7 @@ module RecordingStudioApi
       return if options == true || options.nil?
 
       unless options.is_a?(Hash)
-        raise ConfigurationError, "Unsupported API operations for #{recordable_type}: #{name}"
+        raise ConfigurationError, "operation options must be true or a hash for #{recordable_type} #{name}"
       end
 
       normalized = options.to_h.transform_keys(&:to_sym)

@@ -25,8 +25,9 @@ Resource operations may name a widget id. No migration. Registrations that omit 
    ```
 
 4. MCP named tools still have their own names (`show_press_kit`). `ui_for` keys off the API operation (`:show`) plus `recordable_type:`, not the MCP tool name. Endpoints and capability actions keep looking up by their registered names.
-5. Do not put widget HTML or component classes in this gem.
-6. Compare [v1.24.1...v1.25.0](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.24.1...v1.25.0).
+5. Changing a widget id on a resource operation needs a process restart in development. Reload keeps the first id, the same as an operations allowlist.
+6. Do not put widget HTML or component classes in this gem.
+7. Compare [v1.24.1...v1.25.0](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.24.1...v1.25.0).
 
 If you are still on `1.24.0` or older, complete
 [Upgrading to 1.24.1](#upgrading-to-1241) first.

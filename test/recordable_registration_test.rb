@@ -222,6 +222,18 @@ class RecordableRegistrationTest < Minitest::Test
     end
   end
 
+  def test_registry_rejects_conflicting_operation_uis
+    registry = RecordingStudioApi::RecordableRegistry.new
+    registry.register("Page", operations: { show: { ui: "pages.card" } })
+
+    assert_configuration_error("Operation ui cannot be redefined incompatibly for Page show") do
+      registry.register("Page", operations: { show: { ui: "pages.other" } })
+    end
+
+    registry.register("Page", operations: { show: { ui: "pages.card" } })
+    assert_equal "pages.card", registry.fetch("Page").ui_for_operation(:show)
+  end
+
   def test_registry_rejects_conflicting_explicit_operations_and_capability_actions
     registry = RecordingStudioApi::RecordableRegistry.new
     registry.register("Page", operations: %i[index show], capability_actions: [:publish])

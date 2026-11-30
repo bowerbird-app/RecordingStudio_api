@@ -7,6 +7,7 @@ class UiMetadataTest < ActiveSupport::TestCase
     assert_nil RecordingStudioApi.ui_for(:ping)
     assert_nil RecordingStudioApi.ui_for(:move)
     assert_nil RecordingStudioApi.ui_for(:show, recordable_type: "Folder")
+    assert_nil RecordingStudioApi.ui_for(nil, recordable_type: "Folder")
     assert_empty RecordingStudioApi.actions_for_ui("presskits.editor")
   end
 end
