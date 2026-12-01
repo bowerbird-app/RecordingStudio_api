@@ -33,6 +33,7 @@ module RecordingStudioApi
 
         root_recording = resolve_root_recording(credential)
         return failure(AuthenticationError.new(invalid_scope_error_message)) if root_recording.nil?
+        return failure(AuthenticationError.new(invalid_token_error_message)) unless CredentialBinding.allow?(credential, api_key, root_recording: root_recording)
 
         update_last_used!(credential, token_record)
 

@@ -49,95 +49,16 @@ class AdminRootAccessPointChoiceTest < ActionDispatch::IntegrationTest
     assert_select %(select[name="api_client[access_point_recording_id]"]), count: 1
   end
 
-  test "admin root public new form lists manageable workspaces and creates the key there" do
-    admin_recording = create_admin_root_recording_for(@user, name: "Staff admin")
-    _view_only_root, = create_access_recording_for(user: @user, workspace_name: "View only studio", role: :view)
-    outsider = create_user(email: "outsider-#{SecureRandom.hex(4)}@example.com")
-    outsider_root, = create_access_recording_for(user: outsider, workspace_name: "Someone else's studio", role: :admin)
-
-    get "/recording_studio_api/api_clients/new", params: { root_recording_id: admin_recording.id }
-
-    assert_response :success
-    assert_includes response.body, "Create API key"
-    assert_includes response.body, "Pick where this key can work."
-    assert_includes response.body, "UI Workspace"
-    assert_not_includes response.body, "View only studio"
-    assert_not_includes response.body, "Someone else's studio"
-    assert_select %(input[type="hidden"][name="api_client[root_recording_id]"][value="#{admin_recording.id}"]), count: 1
-    assert_select %(select[name="api_client[access_point_recording_id]"] option[value="#{@workspace_root_recording.id}"]), count: 1
-    assert_select %(select[name="api_client[access_point_recording_id]"] option[value="#{outsider_root.id}"]), count: 0
-    assert_select %(select[name="api_client[access_point_recording_id]"] option[value="#{admin_recording.id}"]), count: 0
-    assert_select %(select[name="api_client[access_point_recording_id]"]), count: 1
-
-    post "/recording_studio_api/api_clients", params: {
-      api_client: {
-        root_recording_id: admin_recording.id,
-        access_point_recording_id: @workspace_root_recording.id,
-        role: "view",
-        api_client_name: "Key from admin",
-        api_key: "public"
-      }
-    }
-
-    assert_response :created
-    client = RecordingStudioApi::ApiClient.find_by!(name: "Key from admin")
-    assert_equal "public", client.api_key
-    assert_equal @workspace_root_recording.id, client.access_recording.parent_recording_id
-    assert_equal @workspace_root_recording.id, client.access_recording.root_recording_id
-
-    post "/recording_studio_api/api_clients", params: {
-      api_client: {
-        root_recording_id: admin_recording.id,
-        access_point_recording_id: outsider_root.id,
-        role: "view",
-        api_client_name: "Should stay blocked",
-        api_key: "public"
-      }
-    }
-
-    assert_response :forbidden
-    assert_nil RecordingStudioApi::ApiClient.find_by(name: "Should stay blocked")
-  end
-
-  test "admin root with no manageable workspace still opens the public form" do
-    lonely = create_user(email: "lonely-admin-#{SecureRandom.hex(4)}@example.com")
-    admin_recording = create_admin_root_recording_for(lonely, name: "Lonely admin")
-    sign_in lonely
-
-    get "/recording_studio_api/api_clients/new", params: { root_recording_id: admin_recording.id }
-
-    assert_response :success
-    assert_includes response.body, "You need a workspace you can manage before you can create this key."
-    assert_select %(select[name="api_client[access_point_recording_id]"]), count: 0
-  end
-
-  test "operations new form on a workspace stays forbidden" do
-    configure_dummy_operations_api!
-
-    get "/recording_studio_api/api_clients/new", params: {
-      root_recording_id: @workspace_root_recording.id,
-      api_key: "operations"
-    }
-
-    assert_response :forbidden
-  end
-
-  test "operations new form on an admin root does not ask for a workspace" do
+  test "an admin root creates an operations key and does not offer another place" do
     configure_dummy_operations_api!
     admin_recording = create_admin_root_recording_for(@user, name: "Ops admin")
-    RecordingStudioApi::Admin::ApiAuthorization.provision!(
-      api: :operations,
-      root_recording: admin_recording,
-      actor: @user
-    )
+    switch_to_root(admin_recording)
 
-    get "/recording_studio_api/api_clients/new", params: {
-      root_recording_id: admin_recording.id,
-      api_key: "operations"
-    }
+    get "/recording_studio_api/api_clients/new"
 
     assert_response :success
     assert_not_includes response.body, "Pick where this key can work."
+    assert_select %(select[name="api_client[api_key]"]), count: 0
     assert_includes response.body, "Access point"
     assert_select %(select[name="api_client[access_point_recording_id]"] option[value="#{admin_recording.id}"]), count: 1
     assert_select %(select[name="api_client[access_point_recording_id]"] option[value="#{@workspace_root_recording.id}"]), count: 0
@@ -148,7 +69,7 @@ class AdminRootAccessPointChoiceTest < ActionDispatch::IntegrationTest
         access_point_recording_id: admin_recording.id,
         role: "view",
         api_client_name: "Ops key",
-        api_key: "operations"
+        api_key: "public"
       }
     }
 
@@ -156,5 +77,78 @@ class AdminRootAccessPointChoiceTest < ActionDispatch::IntegrationTest
     client = RecordingStudioApi::ApiClient.find_by!(name: "Ops key")
     assert_equal "operations", client.api_key
     assert_equal admin_recording.id, client.access_recording.parent_recording_id
+
+    post "/recording_studio_api/api_clients", params: {
+      api_client: {
+        access_point_recording_id: @workspace_root_recording.id,
+        role: "view",
+        api_client_name: "Should stay blocked"
+      }
+    }
+
+    assert_response :forbidden
+    assert_nil RecordingStudioApi::ApiClient.find_by(name: "Should stay blocked")
+  end
+
+  test "a non-admin cannot create a key in the admin root" do
+    configure_dummy_operations_api!
+    viewer = create_user(email: "view-admin-#{SecureRandom.hex(4)}@example.com")
+    admin_recording = create_admin_root_recording_for(viewer, name: "Viewed admin")
+    RecordingStudio::Access.where(actor: viewer).update_all(role: "view")
+    sign_in viewer
+    switch_to_root(admin_recording)
+
+    get "/recording_studio_api/api_clients"
+    assert_response :success
+    assert_select %(a[href*="/recording_studio_api/api_clients/new"]), count: 0
+
+    get "/recording_studio_api/api_clients/new"
+    assert_response :forbidden
+
+    assert_no_difference -> { RecordingStudioApi::ApiClient.count } do
+      post "/recording_studio_api/api_clients", params: {
+        api_client: {
+          access_point_recording_id: admin_recording.id,
+          role: "view",
+          api_client_name: "Should not exist",
+          api_key: "operations"
+        }
+      }
+    end
+    assert_response :forbidden
+  end
+
+  test "posting an operations api choice from a workspace still creates a public key" do
+    configure_dummy_operations_api!
+
+    get "/recording_studio_api/api_clients/new", params: { api_key: "operations" }
+
+    assert_response :success
+    assert_select %(select[name="api_client[api_key]"]), count: 0
+
+    post "/recording_studio_api/api_clients", params: {
+      api_client: {
+        root_recording_id: @workspace_root_recording.id,
+        access_point_recording_id: @workspace_root_recording.id,
+        role: "view",
+        api_client_name: "Still public",
+        api_key: "operations"
+      }
+    }
+
+    assert_response :created
+    assert_equal "public", RecordingStudioApi::ApiClient.find_by!(name: "Still public").api_key
+  end
+
+  private
+
+  def switch_to_root(root_recording)
+    patch recording_studio_root_switchable.root_switch_path(scope: "all_roots"), params: {
+      root_switch: {
+        root_recording_id: root_recording.id,
+        return_to: "/"
+      }
+    }
+    assert_response :redirect
   end
 end

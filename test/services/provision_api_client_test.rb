@@ -43,38 +43,42 @@ class ProvisionApiClientTest < ActiveSupport::TestCase
     assert_not_equal payload.fetch(:token), payload.fetch(:credential).token_digest
   end
 
-  test "assigns a provisioned client to the selected api" do
-    RecordingStudioApi.configuration.api(:operations)
-    RecordingStudioApi.register_recordable_type_api("Workspace", api: :operations)
+  test "assigns a provisioned client to the api bound to the root type" do
+    configure_dummy_operations_api!
+    _admin_root, admin_root_recording = create_admin_root_recording(name: "Operations home")
+    grant_or_bootstrap_access!(recording: admin_root_recording, actor: @user, role: :admin)
 
-    result = RecordingStudioApi::Services::ProvisionApiClient.call(
+    workspace_result = RecordingStudioApi::Services::ProvisionApiClient.call(
       access_recording: @access_recording,
-      name: "Operations agent",
-      api: :operations
+      name: "Workspace agent"
+    )
+    operations_result = RecordingStudioApi::Services::ProvisionApiClient.call(
+      access_point_recording: admin_root_recording,
+      manager_actor: @user,
+      role: :admin,
+      name: "Operations agent"
     )
 
-    assert result.success?, result.error
-    assert_equal "operations", result.value.fetch(:api_client).api_key
+    assert workspace_result.success?, workspace_result.error
+    assert_equal "public", workspace_result.value.fetch(:api_client).api_key
+    assert operations_result.success?, operations_result.error
+    assert_equal "operations", operations_result.value.fetch(:api_client).api_key
   end
 
-  test "rejects direct provisioning for an access point outside the selected api" do
-    RecordingStudioApi.configuration.api(:operations)
-    RecordingStudioApi.register_recordable_type_api("AdminRoot", api: :operations)
+  test "rejects provisioning when no api is bound to the root type" do
+    RecordingStudioApi.configuration.root_type = nil
 
     result = RecordingStudioApi::Services::ProvisionApiClient.call(
       access_recording: @access_recording,
-      name: "Invalid operations agent",
-      api: :operations
+      name: "Unbound agent"
     )
 
     assert result.failure?
-    assert_equal "Access point recording does not allow API access", result.error
+    assert_equal "API keys aren't available here", result.error
   end
 
-  test "rejects protected api provisioning without api management access" do
-    RecordingStudioApi.configuration.api(:operations) do |api|
-      api.api_management_authorization_required = true
-    end
+  test "a manager of the access point can provision an operations client" do
+    configure_dummy_operations_api!
     RecordingStudio.enable_capability(:accessible, on: "AdminSection")
     RecordingStudio.enable_capability(:api_access_point, on: "AdminSection")
     RecordingStudioApi.register_recordable_type_api("AdminSection", api: :operations)
@@ -96,20 +100,32 @@ class ProvisionApiClientTest < ActiveSupport::TestCase
     )
 
     assert grant_result.success?, grant_result.error
-    assert RecordingStudioApi::AccessManagementPolicy.new(actor: delegated_manager).can_manage_recording?(admin_section_recording)
 
-    assert_no_difference -> { RecordingStudioApi::ApiClient.count } do
-      result = RecordingStudioApi::Services::ProvisionApiClient.call(
-        access_point_recording: admin_section_recording,
-        manager_actor: delegated_manager,
-        role: :admin,
-        name: "Forged operations agent",
-        api: :operations
-      )
+    result = RecordingStudioApi::Services::ProvisionApiClient.call(
+      access_point_recording: admin_section_recording,
+      manager_actor: delegated_manager,
+      role: :admin,
+      name: "Delegated operations agent"
+    )
 
-      assert result.failure?
-      assert_equal "Not authorized to manage the selected API", result.error
-    end
+    assert result.success?, result.error
+    assert_equal "operations", result.value.fetch(:api_client).api_key
+
+    viewer = create_user(email: "view-only-api-manager@example.com")
+    RecordingStudioAccessible.grant_access(
+      recording: admin_section_recording,
+      actor: viewer,
+      role: :view,
+      manager_actor: @user
+    )
+    denied = RecordingStudioApi::Services::ProvisionApiClient.call(
+      access_point_recording: admin_section_recording,
+      manager_actor: viewer,
+      role: :view,
+      name: "View only operations agent"
+    )
+    assert denied.failure?
+    assert_equal "Not authorized to manage access", denied.error
   end
 
   test "does not allow an existing client audience to change" do

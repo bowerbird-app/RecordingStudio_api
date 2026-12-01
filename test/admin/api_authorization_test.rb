@@ -61,8 +61,8 @@ class ApiAuthorizationTest < ActiveSupport::TestCase
 
     assert_no_writes do
       policy = RecordingStudioApi::ApiClientManagementPolicy.new(actor: @actor)
-      refute policy.view?(client)
-      refute policy.manage?(client)
+      assert policy.view?(client)
+      assert policy.manage?(client)
     end
   end
 

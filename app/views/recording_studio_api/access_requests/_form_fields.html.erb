@@ -10,34 +10,6 @@
   class: "w-full"
 ) %>
 
-<% if local_assigns[:show_access_point_root_choice] %>
-  <% if access_point_recordings.any? %>
-    <%= render FlatPack::Select::Component.new(
-      name: "api_client[access_point_recording_id]",
-      options: access_point_recordings.map { |recording| [recording_label(recording), recording.id] },
-      value: form_values.fetch(:access_point_recording_id),
-      label: access_point_root_choice_label,
-      help_text: access_point_root_choice_help,
-      class: "w-full"
-    ) %>
-  <% else %>
-    <p><%= access_point_root_choice_empty_message %></p>
-  <% end %>
-<% end %>
-
-<% if api_options.many? %>
-  <%= render FlatPack::Select::Component.new(
-    name: "api_client[api_key]",
-    options: api_options,
-    value: form_values.fetch(:api_key),
-    label: "API",
-    help_text: "Credentials are permanently restricted to this API",
-    class: "w-full"
-  ) %>
-<% else %>
-  <%= form.hidden_field :api_key, value: form_values.fetch(:api_key) %>
-<% end %>
-
 <%= render FlatPack::Collapse::Component.new(
   id: "api-client-advanced-collapse",
   title: "Advanced",
@@ -61,16 +33,14 @@
       class: "w-full"
     ) %>
 
-    <% unless local_assigns[:show_access_point_root_choice] %>
-      <%= render FlatPack::Select::Component.new(
-        name: "api_client[access_point_recording_id]",
-        options: access_point_recordings.map { |recording| [recording_label(recording), recording.id] },
-        value: form_values.fetch(:access_point_recording_id),
-        label: "Access point",
-        help_text: "API access is granted to this item and below",
-        class: "w-full"
-      ) %>
-    <% end %>
+    <%= render FlatPack::Select::Component.new(
+      name: "api_client[access_point_recording_id]",
+      options: access_point_recordings.map { |recording| [recording_label(recording), recording.id] },
+      value: form_values.fetch(:access_point_recording_id),
+      label: "Access point",
+      help_text: "API access is granted to this item and below",
+      class: "w-full"
+    ) %>
   </div>
 <% end %>
 

@@ -49,18 +49,19 @@ class ApiAccessClientsQueryTest < ActiveSupport::TestCase
   end
 
   test "scopes visible clients to the selected API" do
-    RecordingStudioApi.configuration.api(:operations)
-    RecordingStudioApi.register_recordable_type_api("Workspace", api: :operations)
+    configure_dummy_operations_api!
+    _admin_root, admin_root = create_admin_root_recording(name: "Query admin")
+    grant_or_bootstrap_access!(recording: admin_root, actor: @user, role: :admin)
     operations_payload = RecordingStudioApi::Services::ProvisionApiClient.call(
-      access_point_recording: @root_recording,
+      access_point_recording: admin_root,
       manager_actor: @user,
       role: :admin,
-      name: "Operations client",
-      api: :operations
+      name: "Operations client"
     ).value
 
     assert_equal [@payload.fetch(:api_client).id], query.map { |row| row.api_client.id }.uniq
-    assert_equal [operations_payload.fetch(:api_client).id], query(api_key: "operations").map { |row| row.api_client.id }.uniq
+    assert_equal [operations_payload.fetch(:api_client).id], query(api_key: "operations", root_recording: admin_root).map { |row| row.api_client.id }.uniq
+    assert_empty query(api_key: "operations")
   end
 
   test "a folder admin sees keys under their folder only" do
@@ -227,11 +228,11 @@ class ApiAccessClientsQueryTest < ActiveSupport::TestCase
     RecordingStudioApi::Admin::Queries::ApiAccessClientsQuery.new(context).send(:root_recordings_for_type).pluck(:id)
   end
 
-  def query(status: nil, api_key: nil)
+  def query(status: nil, api_key: nil, root_recording: @root_recording)
     params = {}
     params[:status] = status if status
     params[:api_key] = api_key if api_key
-    context = Context.new(params: params, current_actor: @user, root_recording: @root_recording)
+    context = Context.new(params: params, current_actor: @user, root_recording: root_recording)
 
     RecordingStudioApi::Admin::Queries::ApiAccessClientsQuery.call(context)
   end

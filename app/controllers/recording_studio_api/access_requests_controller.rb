@@ -9,6 +9,8 @@ module RecordingStudioApi
     include RecordingStudioApi::AccessRequests::DetailLoading
 
     before_action :authenticate_user!, if: -> { respond_to?(:authenticate_user!, true) }
+    before_action :reject_scope_outside_current_root!, only: %i[index requests_chart new create]
+    before_action :require_bound_api_for_key_creation!, only: %i[new create]
     before_action :authorize_access_management_edit_for_new_request!, only: %i[new create]
     before_action :load_form_state, only: %i[new create]
     before_action :load_api_access_list, only: %i[index requests_chart]
@@ -43,8 +45,7 @@ module RecordingStudioApi
         actor: current_request_actor,
         role: @form_values.fetch(:role),
         api_client_name: @form_values.fetch(:api_client_name),
-        expires_at: expires_at,
-        api: @form_values.fetch(:api_key)
+        expires_at: expires_at
       )
 
       if result.failure?

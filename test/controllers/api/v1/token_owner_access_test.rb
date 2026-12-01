@@ -37,13 +37,39 @@ class ApiV1TokenOwnerAccessTest < ActionDispatch::IntegrationTest
     assert revoked.success?
 
     get "/recording_studio_api/api/v1/pages", headers: bearer(token)
-    assert_response :forbidden
+    assert_response :unauthorized
 
     get "/recording_studio_api/api/v1/pages/#{page.id}", headers: bearer(token)
-    assert_response :not_found
+    assert_response :unauthorized
 
     grant = grant_for(client)
     assert_not_includes grant.accessible_recordings.pluck(:id), page.id
+  end
+
+  test "an operations token stops working when its owner loses the admin root" do
+    configure_dummy_operations_api!
+    RecordingStudioApi.register_default_resource_actions!(api: :operations)
+    owner = create_user
+    _admin_root, admin_root = create_admin_root_recording(name: "Ops access")
+    owner_access = grant_or_bootstrap_access!(recording: admin_root, actor: owner, role: :admin)
+    other = create_user
+    grant_or_bootstrap_access!(recording: admin_root, actor: other, role: :admin)
+    token, client = issue_owner_token(access_point: admin_root, manager: owner, role: :admin, name: "Ops key")
+
+    assert_equal "operations", client.api_key
+    get "/recording_studio_api/apis/operations/v1/admin_roots/#{admin_root.id}", headers: bearer(token)
+    assert_response :success
+
+    revoked = RecordingStudioAccessible::Services::RevokeRecordingAccess.call(
+      recording: admin_root,
+      access_recording: owner_access,
+      manager_actor: other,
+      allow_last_admin_removal: true
+    )
+    assert revoked.success?
+
+    get "/recording_studio_api/apis/operations/v1/admin_roots/#{admin_root.id}", headers: bearer(token)
+    assert_response :unauthorized
   end
 
   test "a token anchored on a folder sees only that subtree" do
@@ -178,6 +204,7 @@ class ApiV1TokenOwnerAccessTest < ActionDispatch::IntegrationTest
     raise provisioned.error.to_s unless provisioned.success?
 
     issued = RecordingStudioApi::Services::IssueOauthAccessToken.call(
+      api: provisioned.value.fetch(:api_client).api_key,
       grant_type: "client_credentials",
       client_id: provisioned.value.fetch(:credential).oauth_client_id,
       client_secret: provisioned.value.fetch(:token)

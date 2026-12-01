@@ -12,9 +12,8 @@ RecordingStudioApi.configure do |config|
   config.rate_limit_api_enabled = true
   config.rate_limit_redis_url = ENV.fetch("RECORDING_STUDIO_API_RATE_LIMIT_REDIS_URL", "redis://127.0.0.1:6379/0")
   config.api_request_logging_enabled = true
-  # Dummy seeds provision public API clients via access-point grants without AdminApi ACL.
-  # Host apps should keep the gem default (true) unless they intentionally want open public management.
-  config.api_management_authorization_required = false
+  # Public keys belong to workspace roots. Operations keys belong to the admin root.
+  config.root_type = "Workspace"
 
   config.api :operations do |api|
     api.openapi_title = "Recording Studio Operations API"
@@ -31,7 +30,7 @@ RecordingStudioApi.configure do |config|
     end
     api.authentication = :oauth
     api.default_access = :read_only
-    api.api_management_authorization_required = true
+    api.root_type = "AdminRoot"
     api.rate_limit_oauth_enabled = true
     api.rate_limit_api_pre_auth_enabled = true
     api.rate_limit_api_enabled = true

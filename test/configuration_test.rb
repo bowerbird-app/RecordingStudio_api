@@ -135,8 +135,9 @@ class ConfigurationTest < Minitest::Test
     @configuration.api_request_logging_payload_mode = "filtered"
     @configuration.api_request_log_allowed_param_keys = %w[query]
 
+    @configuration.root_type = "Workspace"
     operations_api = @configuration.api(:operations) do |api|
-      api.api_management_authorization_required = true
+      api.root_type = "AdminRoot"
       api.access_token_ttl = 5.minutes
       api.rate_limit_api_read_requests = 20
       api.api_request_log_allowed_param_keys << "cursor"
@@ -147,11 +148,32 @@ class ConfigurationTest < Minitest::Test
     assert_equal 20, operations_api.rate_limit_api_read_requests
     assert_equal "filtered", operations_api.api_request_logging_payload_mode
     assert_equal %w[query cursor], operations_api.api_request_log_allowed_param_keys
-    assert operations_api.api_management_authorization_required
+    assert_equal "AdminRoot", operations_api.root_type
+    assert_equal "Workspace", @configuration.root_type
+    assert_nil @configuration.api(:billing).root_type
     assert_equal 20.minutes, @configuration.access_token_ttl
     assert_equal 75, @configuration.rate_limit_api_read_requests
     assert_equal %w[query], @configuration.api_request_log_allowed_param_keys
-    assert @configuration.api_management_authorization_required
+    refute_equal @configuration.root_type, operations_api.root_type
+  end
+
+  def test_two_apis_cannot_claim_the_same_root_type
+    @configuration.root_type = "Workspace"
+    @configuration.api(:operations) { |api| api.root_type = "Workspace" }
+
+    error = assert_raises(RecordingStudioApi::ConfigurationError) { @configuration.validate! }
+    assert_includes error.message, "Workspace"
+    assert_includes error.message, "operations"
+  end
+
+  def test_api_for_root_type_returns_the_api_bound_to_that_type
+    @configuration.root_type = "Workspace"
+    operations = @configuration.api(:operations) { |api| api.root_type = "AdminRoot" }
+
+    assert_equal @configuration, @configuration.api_for_root_type("Workspace")
+    assert_equal operations, @configuration.api_for_root_type("AdminRoot")
+    assert_nil @configuration.api_for_root_type("Folder")
+    assert_nil @configuration.api_for_root_type("")
   end
 
   def test_api_names_are_normalized_and_invalid_names_are_rejected

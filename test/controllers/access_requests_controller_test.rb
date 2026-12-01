@@ -153,9 +153,13 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, access_recording.id.to_s
   end
 
-  test "creates credentials for the selected named API" do
-    RecordingStudioApi.configuration.api(:operations)
-    RecordingStudioApi.register_recordable_type_api("Workspace", api: :operations)
+  test "a workspace manager creates a public key and a posted api choice is ignored" do
+    configure_dummy_operations_api!
+
+    get "/recording_studio_api/api_clients/new"
+    assert_response :success
+    assert_select %(select[name="api_client[api_key]"]), count: 0
+    assert_select %(input[name="api_client[api_key]"]), count: 0
 
     post "/recording_studio_api/api_clients", params: {
       api_client: {
@@ -169,7 +173,9 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     }
 
     assert_response :created
-    assert_equal "operations", RecordingStudioApi::ApiClient.find_by!(name: "Operations UI client").api_key
+    client = RecordingStudioApi::ApiClient.find_by!(name: "Operations UI client")
+    assert_equal "public", client.api_key
+    assert_equal @workspace_root_recording.id, client.access_recording.root_recording_id
   end
 
   test "index lists API access including descendant child access" do
@@ -197,7 +203,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "API keys"
     assert_not_includes response.body, "Most used keys"
     assert_not_includes response.body, "Total API keys"
-    assert_includes response.body, "API access below Workspace: UI Workspace."
+    assert_includes response.body, "API keys for UI Workspace."
     assert_includes response.body, "Name"
     assert_includes response.body, "API key"
     assert_includes response.body, "Access point"
@@ -416,44 +422,52 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
-  test "a parentless non-root recording is not a root scope" do
+  test "a scope id that is not the current root is rejected" do
     orphan = create_orphan_recording(parent_recording: @workspace_root_recording, title: "Scope orphan")
-    controller = access_requests_controller_for(@user)
+    other_root, = create_access_recording_for(user: @user, workspace_name: "Other scope", role: :admin)
+    switch_to_root(@workspace_root_recording)
 
     assert_nil orphan.parent_recording_id
-    assert_equal orphan.id, orphan.root_recording_id
-    assert_predicate orphan, :orphan?
     refute_predicate orphan, :root?
 
-    error = assert_raises(RecordingStudioApi::AuthorizationError) do
-      controller.send(:scoped_root_recording, orphan.id)
-    end
-    assert_equal "Root scope must reference a root recording", error.message
-    assert_equal @workspace_root_recording, controller.send(:scoped_root_recording, @workspace_root_recording.id)
+    get "/recording_studio_api/api_clients", params: { root_recording_id: orphan.id }
+    assert_response :forbidden
+
+    get "/recording_studio_api/api_clients", params: { root_recording_id: other_root.id }
+    assert_response :forbidden
+
+    get "/recording_studio_api/api_clients", params: { root_recording_id: @workspace_root_recording.id }
+    assert_response :success
+    assert_includes response.body, "API keys for UI Workspace."
   end
 
-  test "subtitle names an access point that is not a root" do
-    orphan = create_orphan_recording(parent_recording: @workspace_root_recording, title: "Label orphan")
-    controller = access_requests_controller_for(@user)
-    subtitle = controller.send(
-      :subtitle_for_scoped_recording,
-      @workspace_root_recording,
-      [{ access_point_recording: orphan }]
+  test "index subtitle names the current place even when the list is narrowed" do
+    nested_folder_recording = RecordingStudio::Recording.create!(
+      recordable: Folder.create!(name: "Nested Access Point"),
+      parent_recording: @workspace_root_recording
     )
+    create_api_client_for(parent_recording: nested_folder_recording, name: "Nested only client")
 
-    assert_equal "API access below Page: Label orphan.", subtitle
+    get "/recording_studio_api/api_clients", params: { root_recording_id: @workspace_root_recording.id }
+
+    assert_response :success
+    assert_includes response.body, "API keys for UI Workspace."
+    assert_not_includes response.body, "Nested Access Point."
   end
 
-  test "index subtitle shows folder name when scoped to a folder root" do
+  test "index on another root the manager can open shows only that root's keys" do
     folder = Folder.create!(name: "Scoped Folder")
     folder_root_recording = RecordingStudio::Recording.create!(recordable: folder)
     api_client = create_api_client_for(parent_recording: folder_root_recording, name: "Folder scoped client")
+    workspace_client = create_api_client_for(parent_recording: @workspace_root_recording, name: "Workspace scoped client")
 
-    get "/recording_studio_api/api_clients", params: { root_recording_id: folder_root_recording.id }
+    switch_to_root(folder_root_recording)
+    get "/recording_studio_api/api_clients"
 
     assert_response :success
-    assert_includes response.body, "API access below Folder: Scoped Folder."
+    assert_includes response.body, "API keys for Scoped Folder."
     assert_includes response.body, api_client.name
+    assert_not_includes response.body, workspace_client.name
   end
 
   test "index subtitle shows workspace name when scoped to a workspace root" do
@@ -462,7 +476,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     get "/recording_studio_api/api_clients", params: { recording_id: @workspace_root_recording.id }
 
     assert_response :success
-    assert_includes response.body, "API access below Workspace: UI Workspace."
+    assert_includes response.body, "API keys for UI Workspace."
   end
 
   test "index subtitle shows lower access-point recording name when scoped root has one nested branch" do
@@ -475,7 +489,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     get "/recording_studio_api/api_clients", params: { root_recording_id: @workspace_root_recording.id }
 
     assert_response :success
-    assert_includes response.body, "API access below Folder: Nested Access Point."
+    assert_includes response.body, "API keys for UI Workspace."
   end
 
   test "index filters API access to the anchored recording subtree" do
@@ -497,7 +511,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     get "/recording_studio_api/api_clients", params: { recording_id: nested_folder_recording.id }
 
     assert_response :success
-    assert_includes response.body, "API access below Folder: Anchored Folder."
+    assert_includes response.body, "API keys for UI Workspace."
     assert_includes response.body, nested_api_client.name
     assert_not_includes response.body, direct_api_client.name
   end
@@ -580,16 +594,33 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_select %(a[href="/recording_studio_api/api_clients/new?close_url=%2F"]), text: "New", count: 2
   end
 
-  test "index subtitle falls back to root type label when multiple roots match" do
-    another_workspace = Workspace.create!(name: "Another Workspace")
-    another_root_recording = RecordingStudio::Recording.create!(recordable: another_workspace)
-    create_api_client_for(parent_recording: @workspace_root_recording, name: "Workspace A client")
-    create_api_client_for(parent_recording: another_root_recording, name: "Workspace B client")
+  test "a manager of two workspaces sees and revokes only the current workspace's keys" do
+    workspace_client = create_api_client_for(parent_recording: @workspace_root_recording, name: "Workspace A client")
+    other_root, = create_access_recording_for(user: @user, workspace_name: "Workspace B", role: :admin)
+    other_client = create_api_client_for(parent_recording: other_root, name: "Workspace B client")
+    switch_to_root(@workspace_root_recording)
 
-    get "/recording_studio_api/api_clients", params: { root_type: "Workspace" }
+    get "/recording_studio_api/api_clients"
 
     assert_response :success
-    assert_includes response.body, "API access below Workspace."
+    assert_includes response.body, "API keys for UI Workspace."
+    assert_includes response.body, workspace_client.name
+    assert_not_includes response.body, other_client.name
+    assert_not_includes response.body, "below all roots"
+
+    get "/recording_studio_api/api_clients/#{other_client.id}"
+    assert_response :not_found
+
+    post "/recording_studio_api/api_clients/#{other_client.id}/revoke"
+    assert_response :not_found
+    assert_nil other_client.credentials.max_by(&:created_at).reload.revoked_at
+
+    switch_to_root(other_root)
+    get "/recording_studio_api/api_clients"
+    assert_response :success
+    assert_includes response.body, "API keys for Workspace B."
+    assert_includes response.body, other_client.name
+    assert_not_includes response.body, workspace_client.name
   end
 
   test "create returns validation error for invalid expiry" do
@@ -732,6 +763,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     )
     api_client = create_api_client_for(parent_recording: @workspace_root_recording, name: "Scoped update client")
     access_recording = api_client.access_recording
+    switch_to_root(@workspace_root_recording)
 
     patch "/recording_studio_api/api_clients/#{api_client.id}", params: {
       api_client: {
@@ -1288,10 +1320,10 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
 
     sign_in tree.fetch(:viewer)
     get "/recording_studio_api/api_clients/new"
-    assert_response :forbidden
+    assert_response :not_found
 
     post "/recording_studio_api/api_clients", params: api_client_create_params(tree.fetch(:folder), "Viewer screen key")
-    assert_response :forbidden
+    assert_response :not_found
     assert_nil RecordingStudioApi::ApiClient.find_by(name: "Viewer screen key")
 
     get "/recording_studio_api/api_clients"
@@ -1300,6 +1332,16 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def switch_to_root(root_recording)
+    patch recording_studio_root_switchable.root_switch_path(scope: "all_roots"), params: {
+      root_switch: {
+        root_recording_id: root_recording.id,
+        return_to: "/"
+      }
+    }
+    assert_response :redirect
+  end
 
   def access_requests_controller_for(user)
     controller = RecordingStudioApi::AccessRequestsController.new
@@ -1368,8 +1410,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
       access_point_recording: admin_section_recording,
       manager_actor: owner,
       role: :admin,
-      name: "Hidden protected operations client",
-      api: :operations
+      name: "Hidden protected operations client"
     )
     assert provision.success?, provision.error
     provision.value.fetch(:api_client)

@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.26.0] - 2026-12-01
+
+### Changed
+- Each API declares `root_type`, the root recordable type its keys belong to. Two APIs cannot claim the same type. Boot raises `ConfigurationError`.
+- Creating a key uses the current root. The API is the one bound to that root's type. The API picker, the `api_key` parameter, and `api_management_authorization_required` are gone.
+- A token is accepted only when its client's access point sits under a root of that API's `root_type` and the human owner of the client still has access to that root.
+- The API keys list, show, edit, update, revoke, and rotate stay on the current root. A key from another root is not found. The list says `API keys for <name>`. The admin credentials screen says `Review and revoke API keys.`
+
+### Upgrade notes
+- Bump to `1.26.0`. No migration. Remove `api_management_authorization_required`.
+- Set `config.root_type` on the public API and `api.root_type` on each named API. Use a different root recordable type for each API.
+- Stop sending `api:` to `ProvisionApiClient`, `ProvisionAccessRequest`, and `IssueTestCredential`, and stop posting `api_key` when creating a key.
+- See [UPGRADING.md](UPGRADING.md).
+
 ## [1.25.0] - 2026-11-30
 
 ### Added

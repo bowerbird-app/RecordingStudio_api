@@ -37,7 +37,7 @@ class PublicOauthClientNamedApiTest < ActionDispatch::IntegrationTest
     Current.actor = nil if defined?(Current)
   end
 
-  test "public oauth client bearer succeeds on named api pages after authorization_code" do
+  test "a public oauth client is rejected on an api bound to a different root" do
     register_delegated_oauth_access_token(credential: @payload.fetch(:credential), token: @delegated_token)
     register_authorization_code_grant!(@delegated_token)
 
@@ -54,9 +54,9 @@ class PublicOauthClientNamedApiTest < ActionDispatch::IntegrationTest
 
     get "/recording_studio_api/apis/wp_plugin_demo/v1/pages", headers: bearer_headers(access_token)
 
-    assert_response :success
-    records = JSON.parse(response.body).fetch("records")
-    assert_includes records.map { |record| record.fetch("id") }, @page_recording.id
+    assert_response :unauthorized
+    assert_equal "authentication_failed", JSON.parse(response.body).dig("error", "code")
+    assert_equal "Bearer access token is invalid", JSON.parse(response.body).dig("error", "message")
   end
 
   test "confidential oauth client bound to public still fails on the named api" do

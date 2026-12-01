@@ -207,12 +207,14 @@ infrastructure such as Redis connectivity and access-role policy.
 
 ```ruby
 RecordingStudioApi.configure do |config|
+  config.root_type = "Workspace"
+
   config.api :operations do |api|
     api.openapi_title = "Operations API"
     api.openapi_description = "Read-only diagnostics for trusted automation."
     api.api_versions = %w[v1]
     api.default_access = :read_only
-    api.api_management_authorization_required = true
+    api.root_type = "AdminRoot"
     api.credential_ttl = 12.hours
     api.access_token_ttl = 15.minutes
     api.rate_limit_api_read_requests = 30
@@ -231,10 +233,9 @@ Public routes remain `/recording_studio_api/api/<version>`. Named APIs use
 `/recording_studio_api/apis/<api-name>/<version>` and obtain tokens from
 `/recording_studio_api/apis/<api-name>/oauth/token`.
 
-API clients are bound to exactly one API. Provision and authenticate named clients with `api:`.
+API clients are bound to exactly one API. That API is the one whose `root_type` matches the access point's root, not a value the caller picks.
 A `client_credentials` public token is rejected on every named API and vice versa. A public Oauth
-client that implements `registered_for_api?` (RecordingStudio Oauth 0.2.2) may present its
-delegated bearer on a named resource path. The existing site-wide API switch remains a global kill switch, while `ApiSetting.for_api`
+client that implements `registered_for_api?` (RecordingStudio Oauth 0.2.2) is still checked, and it is accepted on a named path only when that API is the one bound to the access point's root type. Only one API can claim a root type, so a workspace client cannot authenticate on a second API. The existing site-wide API switch remains a global kill switch, while `ApiSetting.for_api`
 supports additional per-API switches. Admins can also set runtime overrides for request logging,
 credential/access-token TTLs, retention, and rate-limit enables/thresholds from the Admin API
 settings and rate-limiting pages. Blank override fields fall back to initializer defaults; Redis
@@ -460,16 +461,19 @@ including on client_credentials and API-key writes. Handlers that record
 their own events can call `context.with_authorized_by(metadata)`. Delete does
 not record an event.
 
-Set `api_management_authorization_required` for trusted APIs. Credential creation then requires both
-the requested RecordingStudioAccessible data grant and management access to that API's `AdminApi`
-recording beneath the configured admin root. Create that recording once with
+Each API declares `root_type`, the root recordable type its keys belong to. Set `config.root_type = "Workspace"` on the public API and `api.root_type = "AdminRoot"` on a named API. Two APIs cannot claim the same type; boot raises `ConfigurationError`. Leave `root_type` blank and that API has no keys.
+
+Creating a key uses the current root. The API is the one bound to that root's type. There is no API picker and no `api_key` parameter. If nothing is bound to the current root's type, key creation is unavailable. The person creating the key still needs the manage role on the access point.
+
+On every authenticated request, a token is accepted only when the client's access point sits under a root of that API's `root_type` and the client's human owner still has access to that root. Losing that access rejects the token. A token for a different API is still rejected.
+
+Admin screens for a named API still use an `AdminApi` recording. Create that recording once with
 `RecordingStudioApi::Admin::ApiAuthorization.provision!` after the admin root exists, or run
 `bin/rails recording_studio_api:provision_admin` once per admin root. The task calls `provision!`
 for every configured API and is safe to run again. It provisions a recording only when that
 recording's type is a declared root and `root_recording_id` is its own id. A parentless recording
 of any other type is skipped. Authorization checks only read the recording.
-A missing recording returns 403 and names `provision!` and `recording_studio_api:provision_admin`. Public and
-unprotected named APIs retain the existing access-point delegation behavior.
+A missing recording returns 403 and names `provision!` and `recording_studio_api:provision_admin`.
 
 ### Admin surfaces
 

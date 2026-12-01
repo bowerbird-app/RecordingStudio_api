@@ -197,7 +197,8 @@ class ApiV1MemberActionsControllerTest < ActionDispatch::IntegrationTest
 
   test "dispatches a get member capability action on a named api" do
     RecordingStudioApi.configuration.api(:operations) { |api| api.default_access = :read_only }
-    RecordingStudioApi.register_recordable_type_api("Workspace", api: :operations)
+    RecordingStudio.enable_capability(:echoable, on: "AdminSection")
+    RecordingStudioApi.register_recordable_type_api("AdminRoot", api: :operations, operations: %i[index show])
     RecordingStudioApi.register_capability_action(
       :peek,
       capability: :echoable,
@@ -208,18 +209,23 @@ class ApiV1MemberActionsControllerTest < ActionDispatch::IntegrationTest
       api: :operations
     )
     RecordingStudioApi.register_recordable_type_api(
-      "Page",
+      "AdminSection",
       api: :operations,
       capability_actions: %i[peek]
     )
 
-    operations_token = issue_named_api_token(api: :operations, name: "Operations peek token")
+    operations_token, admin_root = issue_api_token_for(
+      access_recording: @access_recording,
+      api: :operations,
+      name: "Operations peek token"
+    )
+    section = create_admin_section_recording(root_recording: admin_root)
 
-    get "/recording_studio_api/apis/operations/v1/pages/#{@page_recording.id}/actions/peek",
+    get "/recording_studio_api/apis/operations/v1/admin_sections/#{section.id}/actions/peek",
         headers: { "Authorization" => "Bearer #{operations_token}" }
 
     assert_response :success
-    assert_equal @page_recording.id, JSON.parse(response.body).fetch("peeked_id")
+    assert_equal section.id, JSON.parse(response.body).fetch("peeked_id")
   end
 
   test "dispatches the contribution version selected by the request api version" do
@@ -742,25 +748,8 @@ class ApiV1MemberActionsControllerTest < ActionDispatch::IntegrationTest
   end
 
   def issue_named_api_token(api:, name:)
-    provision_result = RecordingStudioApi::Services::ProvisionApiClient.call(
-      access_point_recording: access_point_recording_for(@access_recording),
-      manager_actor: access_manager_for(@access_recording),
-      role: @access_recording.recordable.role,
-      name: name,
-      api: api
-    )
-    raise provision_result.error unless provision_result.success?
-
-    payload = provision_result.value
-    token_result = RecordingStudioApi::Services::IssueOauthAccessToken.call(
-      grant_type: "client_credentials",
-      client_id: payload.fetch(:credential).oauth_client_id,
-      client_secret: payload.fetch(:token),
-      api: api
-    )
-    raise token_result.error unless token_result.success?
-
-    token_result.value.fetch(:access_token)
+    token, = issue_api_token_for(access_recording: @access_recording, api: api, name: name)
+    token
   end
 end
 

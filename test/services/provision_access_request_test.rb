@@ -39,49 +39,42 @@ class ProvisionAccessRequestTest < ActiveSupport::TestCase
     assert_not_empty payload.fetch(:token)
   end
 
-  test "creates credentials for the selected API" do
-    RecordingStudioApi.configuration.api(:operations)
-    RecordingStudioApi.register_recordable_type_api("Workspace", api: :operations)
+  test "creates an operations client on an admin root and a public client on a workspace" do
+    configure_dummy_operations_api!
+    _admin_root, admin_root_recording = create_admin_root_recording(name: "Request admin")
+    grant_or_bootstrap_access!(recording: admin_root_recording, actor: @user, role: :admin)
 
-    result = RecordingStudioApi::Services::ProvisionAccessRequest.call(
+    workspace_result = RecordingStudioApi::Services::ProvisionAccessRequest.call(
       access_point_recording: @root_recording,
       actor: @user,
       role: :admin,
-      api_client_name: "Operations client",
-      api: :operations
+      api_client_name: "Workspace client"
+    )
+    operations_result = RecordingStudioApi::Services::ProvisionAccessRequest.call(
+      access_point_recording: admin_root_recording,
+      actor: @user,
+      role: :admin,
+      api_client_name: "Operations client"
     )
 
-    assert result.success?, result.error
-    assert_equal "operations", result.value.fetch(:api_client).api_key
+    assert workspace_result.success?, workspace_result.error
+    assert_equal "public", workspace_result.value.fetch(:api_client).api_key
+    assert operations_result.success?, operations_result.error
+    assert_equal "operations", operations_result.value.fetch(:api_client).api_key
   end
 
-  test "rejects access points that are not registered for the selected API" do
-    RecordingStudioApi.configuration.api(:operations)
-    RecordingStudioApi.register_recordable_type_api("AdminRoot", api: :operations)
+  test "rejects a request when no api is bound to the root type" do
+    RecordingStudioApi.configuration.root_type = nil
 
     result = RecordingStudioApi::Services::ProvisionAccessRequest.call(
       access_point_recording: @root_recording,
       actor: @user,
       role: :admin,
-      api_client_name: "Invalid operations client",
-      api: :operations
+      api_client_name: "Unbound client"
     )
 
     assert result.failure?
-    assert_equal "Access point recording does not allow API access", result.error
-  end
-
-  test "rejects an unknown API without registering it" do
-    assert_raises(RecordingStudioApi::ConfigurationError) do
-      RecordingStudioApi::Services::ProvisionAccessRequest.call(
-        access_point_recording: @root_recording,
-        actor: @user,
-        role: :admin,
-        api_client_name: "Unknown client",
-        api: :unknown
-      )
-    end
-
+    assert_equal "API keys aren't available here", result.error
     refute_includes RecordingStudioApi.configuration.api_names, "unknown"
   end
 

@@ -64,7 +64,6 @@ class HookSecretRedactionTest < ActiveSupport::TestCase
 
     seen = capture_service_hooks do
       @test_credential = RecordingStudioApi::Services::IssueTestCredential.call(
-        api: :public,
         actor: @user,
         access_point_recording: @root_recording,
         role: :view,

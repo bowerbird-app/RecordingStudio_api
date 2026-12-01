@@ -105,8 +105,7 @@ module RecordingStudioApi
           manager_actor: current_request_actor,
           role: role,
           name: @form_values.fetch(:api_client_name),
-          expires_at: expires_at,
-          api: @api_client.api_key
+          expires_at: expires_at
         )
         return result.error.to_s if result.failure?
 

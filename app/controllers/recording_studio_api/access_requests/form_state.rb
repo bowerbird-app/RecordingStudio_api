@@ -9,10 +9,7 @@ module RecordingStudioApi
         helper_method :human_root_type,
                       :allowed_root_types,
                       :recording_label,
-                      :masked_api_key,
-                      :access_point_root_choice_label,
-                      :access_point_root_choice_empty_message,
-                      :access_point_root_choice_help
+                      :masked_api_key
       end
 
       private
@@ -21,10 +18,8 @@ module RecordingStudioApi
         @errors = []
         @root_type = normalized_root_type
         @root_recording = selected_root_recording
-        @show_access_point_root_choice = show_access_point_root_choice?
         @access_point_recordings = access_point_candidates_for_request
         @role_options = role_options
-        @api_options = RecordingStudioApi.configuration.each_api.map { |api| [api.name.humanize, api.name] }
         access_point_recording = selected_access_point_recording
         @form_values = {
           root_type: @root_type,
@@ -32,8 +27,7 @@ module RecordingStudioApi
           access_point_recording_id: api_client_params[:access_point_recording_id].presence || access_point_recording&.id,
           role: api_client_params[:role].presence || "view",
           api_client_name: api_client_params[:api_client_name].presence || default_api_client_name,
-          expires_at: api_client_params[:expires_at].to_s,
-          api_key: selected_api.name
+          expires_at: api_client_params[:expires_at].to_s
         }
       end
 
@@ -42,22 +36,23 @@ module RecordingStudioApi
         @root_recording = @api_client.access_recording&.root_recording
         @access_point_recordings = available_access_point_recordings(@root_recording)
         @role_options = role_options
-        @api_options = [[@api_client.api_key.humanize, @api_client.api_key]]
         @form_values = {
           access_point_recording_id: api_client_update_params[:access_point_recording_id].presence || access_point_recording_for(@api_client.access_recording)&.id,
           role: api_client_update_params[:role].presence || resolved_edit_role_value,
           api_client_name: api_client_update_params[:api_client_name].presence || @api_client.name,
-          expires_at: resolved_edit_expires_at_value,
-          api_key: @api_client.api_key
+          expires_at: resolved_edit_expires_at_value
         }
       end
 
       def api_client_params
-        params.fetch(:api_client, params.fetch(:access_request, {})).permit(:root_type, :root_recording_id, :access_point_recording_id, :role, :api_client_name, :expires_at, :api_key)
+        params.fetch(:api_client, params.fetch(:access_request, {})).permit(:root_type, :root_recording_id, :access_point_recording_id, :role, :api_client_name, :expires_at)
       end
 
       def selected_api
-        RecordingStudioApi.configuration.fetch_api(api_client_params[:api_key].presence || params[:api_key].presence || :public)
+        return @selected_api if defined?(@selected_api)
+
+        root = keys_current_root
+        @selected_api = root && RecordingStudioApi.configuration.api_for_root_type(root.recordable_type)
       end
 
       def api_client_update_params
@@ -73,8 +68,15 @@ module RecordingStudioApi
       end
 
       def allowed_root_types
-        @allowed_root_types ||= manageable_root_recordings.map(&:recordable_type).uniq &
-                                RecordingStudioApi.api_recordable_types(api: selected_api.name)
+        return @allowed_root_types if defined?(@allowed_root_types)
+
+        api = selected_api
+        @allowed_root_types = if api.nil?
+                                []
+                              else
+                                manageable_root_recordings.map(&:recordable_type).uniq &
+                                  RecordingStudioApi.api_recordable_types(api: api.name)
+                              end
       end
 
       def available_root_recordings(root_type)
@@ -84,7 +86,10 @@ module RecordingStudioApi
       end
 
       def available_access_point_recordings(root_recording)
-        access_point_types = RecordingStudioApi.api_access_point_recordable_types(api: selected_api.name)
+        api = selected_api
+        return [] if api.nil? || root_recording.nil?
+
+        access_point_types = RecordingStudioApi.api_access_point_recordable_types(api: api.name)
         return [] if access_point_types.empty?
 
         access_management_policy.manageable_recordings(
@@ -94,12 +99,7 @@ module RecordingStudioApi
       end
 
       def selected_root_recording
-        @selected_root_recording ||= begin
-          recording = RecordingStudio::Recording.includes(:recordable).find_by(id: requested_root_recording_id) if requested_root_recording_id.present?
-          recording = nil unless manageable_root_recording?(recording)
-          recording ||= available_root_recordings(requested_root_type_value).first if requested_root_type_value.present?
-          recording || manageable_root_recordings.find { |candidate| allowed_root_types.include?(candidate.recordable_type) }
-        end
+        @selected_root_recording ||= keys_current_root
       end
 
       def role_options

@@ -279,25 +279,8 @@ class ApiV1RelationshipResourceHandlersTest < ActionDispatch::IntegrationTest
   end
 
   def issue_named_api_token(access_recording:, api:, name:)
-    provision_result = RecordingStudioApi::Services::ProvisionApiClient.call(
-      access_point_recording: access_point_recording_for(access_recording),
-      manager_actor: access_manager_for(access_recording),
-      role: access_recording.recordable.role,
-      name: name,
-      api: api
-    )
-    raise provision_result.error unless provision_result.success?
-
-    payload = provision_result.value
-    token_result = RecordingStudioApi::Services::IssueOauthAccessToken.call(
-      grant_type: "client_credentials",
-      client_id: payload.fetch(:credential).oauth_client_id,
-      client_secret: payload.fetch(:token),
-      api: api
-    )
-    raise token_result.error unless token_result.success?
-
-    token_result.value.fetch(:access_token)
+    token, = issue_api_token_for(access_recording: access_recording, api: api, name: name)
+    token
   end
 
   def authorization_headers
