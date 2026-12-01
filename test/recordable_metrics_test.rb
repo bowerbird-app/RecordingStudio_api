@@ -181,6 +181,7 @@ class RecordableMetricsTest < Minitest::Test
 
   def test_validate_skips_a_missing_definition_and_metrics_for_raises
     register_sample(metrics: %w[metric_samples.absent])
+    RecordingStudioApi.configuration.root_type = "Workspace"
 
     RecordingStudioApi.configuration.validate!
     error = assert_raises(RecordingStudioApi::ConfigurationError) do

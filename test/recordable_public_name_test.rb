@@ -66,7 +66,8 @@ class RecordablePublicNameTest < Minitest::Test
 
   def test_the_same_public_name_is_allowed_on_two_named_apis
     with_configuration do |configuration|
-      configuration.api(:operations)
+      configuration.root_type = "Workspace"
+      configuration.api(:operations) { |api| api.root_type = "AdminRoot" }
       RecordingStudioApi.register_recordable_type_api("AddonA::Video")
       RecordingStudioApi.register_recordable_type_api("AddonB::Video", api: :operations)
 

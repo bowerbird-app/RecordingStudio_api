@@ -77,10 +77,6 @@ module RecordingStudioApi
         raise RecordingStudioApi::AuthorizationError, "Parent scope must belong to the selected root"
       end
 
-      def manageable_root_recordings
-        access_management_policy.manageable_root_recordings
-      end
-
       def authorize_access_management_edit_for_new_request!
         access_point_recording = selected_access_point_recording_for_request
         return if access_management_policy.can_manage_recording?(access_point_recording)
@@ -100,12 +96,6 @@ module RecordingStudioApi
         return requested_recording if requested_access_point_recording_id.present? || requested_recording.present?
 
         candidates.first
-      end
-
-      def manageable_root_recording?(recording)
-        return false unless recording&.root?
-
-        manageable_root_recordings.any? { |candidate| candidate.id == recording.id }
       end
 
       def access_point_recording_for(access_recording)

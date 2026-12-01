@@ -30,7 +30,6 @@ module RecordingStudioApi
           return
         end
 
-        root_type_filter = params[:root_type].presence
         @scoped_parent_recording = scoped_parent_recording(
           resolved_parent_scope_recording_id,
           scoped_root_recording: @scoped_root_recording
@@ -56,7 +55,6 @@ module RecordingStudioApi
           root_recording = access_recording.root_recording
           next if root_recording.nil?
           next if @scoped_root_recording.present? && root_recording.id != @scoped_root_recording.id
-          next if root_type_filter.present? && root_recording.recordable_type != root_type_filter
 
           access_point_recording = access_point_recording_for(access_recording)
           next if scoped_recording_ids.present? && !scoped_recording_ids.include?(access_point_recording&.id)

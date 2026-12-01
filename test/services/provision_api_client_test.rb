@@ -83,24 +83,24 @@ class ProvisionApiClientTest < ActiveSupport::TestCase
     RecordingStudio.enable_capability(:api_access_point, on: "AdminSection")
     RecordingStudioApi.register_recordable_type_api("AdminSection", api: :operations)
     _admin_root, admin_root_recording = create_admin_root_recording(name: "Protected API admin")
-    with_access_creation_context do
-      root_access = RecordingStudio::Access.create!(actor: @user, role: :admin)
-      RecordingStudio::Recording.create!(recordable: root_access, parent_recording: admin_root_recording)
-    end
+    grant_or_bootstrap_access!(recording: admin_root_recording, actor: @user, role: :admin)
     admin_section_recording = RecordingStudio::Recording.create!(
       recordable: AdminSection.create!(key: "delegated_api_access", name: "Delegated API access"),
       parent_recording: admin_root_recording
     )
     delegated_manager = create_user(email: "delegated-api-manager@example.com")
-    grant_result = RecordingStudioAccessible.grant_access(
-      recording: admin_section_recording,
-      actor: delegated_manager,
+    grant_or_bootstrap_access!(recording: admin_section_recording, actor: delegated_manager, role: :admin)
+
+    denied = RecordingStudioApi::Services::ProvisionApiClient.call(
+      access_point_recording: admin_section_recording,
+      manager_actor: delegated_manager,
       role: :admin,
-      manager_actor: @user
+      name: "Delegated operations agent"
     )
+    assert denied.failure?
+    assert_equal "The owner needs access here", denied.error
 
-    assert grant_result.success?, grant_result.error
-
+    grant_or_bootstrap_access!(recording: admin_root_recording, actor: delegated_manager, role: :view)
     result = RecordingStudioApi::Services::ProvisionApiClient.call(
       access_point_recording: admin_section_recording,
       manager_actor: delegated_manager,

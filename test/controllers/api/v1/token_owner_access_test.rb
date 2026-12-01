@@ -72,6 +72,46 @@ class ApiV1TokenOwnerAccessTest < ActionDispatch::IntegrationTest
     assert_response :unauthorized
   end
 
+  test "a delegated token stops when the authorizing user loses the root" do
+    keeper = create_user(email: "delegated-keeper@example.com")
+    root, = create_access_recording_for(user: keeper, role: :admin)
+    authorizer = create_user(email: "delegated-authorizer@example.com")
+    authorizer_access = grant_or_bootstrap_access!(recording: root, actor: authorizer, role: :admin)
+    page = create_page_recording(root_recording: root)
+    provisioned = RecordingStudioApi::Services::ProvisionApiClient.call(
+      access_point_recording: root,
+      manager_actor: keeper,
+      role: :admin,
+      name: "Delegated key"
+    )
+    assert provisioned.success?, provisioned.error
+
+    authorization = Struct.new(:manager_actor).new(authorizer)
+    credential = DelegatedOwnerCredential.new(
+      api_client: provisioned.value.fetch(:api_client),
+      access_recording: provisioned.value.fetch(:api_client).access_recording,
+      authorization: authorization
+    )
+    token = register_delegated_oauth_access_token(
+      credential: credential,
+      token: delegated_oauth_access_token
+    )
+
+    get "/recording_studio_api/api/v1/pages/#{page.id}", headers: bearer(token)
+    assert_response :success
+
+    revoked = RecordingStudioAccessible::Services::RevokeRecordingAccess.call(
+      recording: root,
+      access_recording: authorizer_access,
+      manager_actor: keeper,
+      allow_last_admin_removal: true
+    )
+    assert revoked.success?
+
+    get "/recording_studio_api/api/v1/pages/#{page.id}", headers: bearer(token)
+    assert_response :unauthorized
+  end
+
   test "a token anchored on a folder sees only that subtree" do
     owner = create_user
     root, = create_access_recording_for(user: owner, role: :admin)
@@ -222,6 +262,42 @@ class ApiV1TokenOwnerAccessTest < ActionDispatch::IntegrationTest
       access_recording: access_recording,
       root_recording: access_recording.root_recording
     )
+  end
+
+  class DelegatedOwnerCredential
+    def initialize(api_client:, access_recording:, authorization:)
+      @api_client = api_client
+      @access_recording = access_recording
+      @authorization = authorization
+    end
+
+    attr_reader :api_client, :authorization
+
+    def oauth_authorization
+      authorization
+    end
+
+    def effective_access_recording
+      @access_recording
+    end
+
+    def effective_access_recording_id
+      @access_recording.id
+    end
+
+    def active_for_authentication?
+      true
+    end
+
+    def last_used_at
+      nil
+    end
+
+    def update_column(*)
+      nil
+    end
+
+    def revoke_tokens_on_expiry!(*); end
   end
 
   def bearer(token)

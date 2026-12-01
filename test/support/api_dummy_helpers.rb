@@ -273,14 +273,6 @@ module ApiDummyHelpers # rubocop:disable Metrics/ModuleLength
       actor: manager,
       role: RecordingStudioApi.configuration.access_management_edit_role
     )
-    root = access_point_recording.root_recording_or_self
-    if root && root.id != access_point_recording.id
-      grant_or_bootstrap_access!(
-        recording: root,
-        actor: manager,
-        role: RecordingStudioApi.configuration.access_management_view_role
-      )
-    end
     manager
   end
 

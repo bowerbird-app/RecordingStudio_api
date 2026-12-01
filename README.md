@@ -461,9 +461,9 @@ including on client_credentials and API-key writes. Handlers that record
 their own events can call `context.with_authorized_by(metadata)`. Delete does
 not record an event.
 
-Each API declares `root_type`, the root recordable type its keys belong to. Set `config.root_type = "Workspace"` on the public API and `api.root_type = "AdminRoot"` on a named API. Two APIs cannot claim the same type; boot raises `ConfigurationError`. Leave `root_type` blank and that API has no keys.
+Each API declares `root_type`, the root recordable type its keys belong to. Set `config.root_type = "Workspace"` on the public API and `api.root_type = "AdminRoot"` on a named API. Every API must set one, including the public API. Boot raises `ConfigurationError` when a type is missing or when two APIs claim the same type.
 
-Creating a key uses the current root. The API is the one bound to that root's type. There is no API picker and no `api_key` parameter. If nothing is bound to the current root's type, key creation is unavailable. The person creating the key still needs the manage role on the access point.
+Creating a key uses the current root. The API is the one bound to that root's type. There is no API picker and no `api_key` parameter. If nothing is bound to the current root's type, key creation is unavailable. The person creating the key needs the manage role on the access point, and that same person needs access to the root. A key is refused when they can manage the access point but cannot open the root.
 
 On every authenticated request, a token is accepted only when the client's access point sits under a root of that API's `root_type` and the client's human owner still has access to that root. Losing that access rejects the token. A token for a different API is still rejected.
 

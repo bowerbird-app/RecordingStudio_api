@@ -17,6 +17,7 @@ class EngineTest < Minitest::Test
     before_called = false
     after_called = false
 
+    RecordingStudioApi.configuration.root_type = "Workspace"
     RecordingStudioApi.configuration.hooks.before_initialize { |_engine| before_called = true }
     RecordingStudioApi.configuration.hooks.after_initialize { |_engine| after_called = true }
 

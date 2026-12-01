@@ -612,9 +612,24 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     get "/recording_studio_api/api_clients/#{other_client.id}"
     assert_response :not_found
 
+    get "/recording_studio_api/api_clients/#{other_client.id}/edit"
+    assert_response :not_found
+
+    patch "/recording_studio_api/api_clients/#{other_client.id}", params: {
+      api_client: { api_client_name: "Stolen name" }
+    }
+    assert_response :not_found
+    assert_equal "Workspace B client", other_client.reload.name
+
+    credential = other_client.credentials.max_by(&:created_at)
+    post "/recording_studio_api/api_clients/#{other_client.id}/rotate"
+    assert_response :not_found
+    assert_nil credential.reload.revoked_at
+    assert_equal 1, other_client.credentials.count
+
     post "/recording_studio_api/api_clients/#{other_client.id}/revoke"
     assert_response :not_found
-    assert_nil other_client.credentials.max_by(&:created_at).reload.revoked_at
+    assert_nil credential.reload.revoked_at
 
     switch_to_root(other_root)
     get "/recording_studio_api/api_clients"

@@ -30,9 +30,9 @@ RecordingStudioApi.configure do |config|
   # Rails secret_key_base when token_digest_pepper is unset.
   # config.token_digest_pepper = ENV.fetch("RECORDING_STUDIO_API_TOKEN_DIGEST_PEPPER", nil)
 
-  # Public keys belong to this root recordable type. Name one type per API.
-  # A second API that uses the same type raises at boot.
-  # config.root_type = "Workspace"
+  # Every API declares the root recordable type its keys belong to.
+  # A missing type, or a second API that uses the same type, raises at boot.
+  config.root_type = "Workspace"
 
   # OAuth, unauthenticated IP, and failed-authentication IP buckets are rate-limited
   # by default and fail closed when Redis is unavailable. Authenticated read and

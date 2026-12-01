@@ -178,6 +178,29 @@ class IssueOauthAccessTokenTest < ActiveSupport::TestCase
     assert_nil @payload.fetch(:credential).reload.revoked_at
   end
 
+  test "refuses the exchange when the owner lost access" do
+    root = @access_recording.root_recording
+    other = create_user(email: "token-exchange-admin@example.com")
+    grant_or_bootstrap_access!(recording: root, actor: other, role: :admin)
+    revoked = RecordingStudioAccessible::Services::RevokeRecordingAccess.call(
+      recording: root,
+      access_recording: @access_recording,
+      manager_actor: other,
+      allow_last_admin_removal: true
+    )
+    assert revoked.success?
+
+    result = RecordingStudioApi::Services::IssueOauthAccessToken.call(
+      grant_type: "client_credentials",
+      client_id: @payload.fetch(:credential).oauth_client_id,
+      client_secret: @payload.fetch(:token)
+    )
+
+    assert result.failure?
+    assert_equal "invalid_client", result.error.fetch(:error)
+    assert_empty RecordingStudioApi::ApiAccessToken.where(api_credential_id: @payload.fetch(:credential).id)
+  end
+
   test "does not issue an access token for a revoked credential" do
     @payload.fetch(:credential).revoke!
 

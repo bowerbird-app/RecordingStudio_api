@@ -6,9 +6,7 @@ module RecordingStudioApi
       extend ActiveSupport::Concern
 
       included do
-        helper_method :human_root_type,
-                      :allowed_root_types,
-                      :recording_label,
+        helper_method :recording_label,
                       :masked_api_key
       end
 
@@ -16,7 +14,7 @@ module RecordingStudioApi
 
       def load_form_state
         @errors = []
-        @root_type = normalized_root_type
+        @root_type = selected_root_recording&.recordable_type
         @root_recording = selected_root_recording
         @access_point_recordings = access_point_candidates_for_request
         @role_options = role_options
@@ -59,32 +57,6 @@ module RecordingStudioApi
         params.fetch(:api_client, params.fetch(:access_request, {})).permit(:access_point_recording_id, :role, :api_client_name, :expires_at)
       end
 
-      def normalized_root_type
-        root_recording = selected_root_recording
-        return root_recording.recordable_type if root_recording.present?
-
-        requested_root_type = requested_root_type_value
-        allowed_root_types.include?(requested_root_type) ? requested_root_type : allowed_root_types.first
-      end
-
-      def allowed_root_types
-        return @allowed_root_types if defined?(@allowed_root_types)
-
-        api = selected_api
-        @allowed_root_types = if api.nil?
-                                []
-                              else
-                                manageable_root_recordings.map(&:recordable_type).uniq &
-                                  RecordingStudioApi.api_recordable_types(api: api.name)
-                              end
-      end
-
-      def available_root_recordings(root_type)
-        return [] if root_type.blank?
-
-        manageable_root_recordings.select { |recording| recording.recordable_type == root_type }
-      end
-
       def available_access_point_recordings(root_recording)
         api = selected_api
         return [] if api.nil? || root_recording.nil?
@@ -115,10 +87,6 @@ module RecordingStudioApi
           requested_recording = @access_point_recordings.find { |recording| recording.id == requested_id } if requested_id.present?
           requested_recording || @access_point_recordings.first unless requested_access_point_recording_id.present? && requested_recording.nil?
         end
-      end
-
-      def requested_root_type_value
-        api_client_params[:root_type].presence || params[:root_type].presence
       end
 
       def requested_root_recording_id
@@ -167,10 +135,6 @@ module RecordingStudioApi
       def render_invalid_form
         @errors << "An access point recording must be selected" if selected_access_point_recording.nil?
         render :new, status: :unprocessable_entity
-      end
-
-      def human_root_type
-        @root_type.to_s.demodulize.underscore.humanize
       end
 
       def resolved_edit_role_value

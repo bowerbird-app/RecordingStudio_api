@@ -15,7 +15,7 @@ class AccessibleScopeRequestsTest < ActionDispatch::IntegrationTest
     @child_folder = create_folder("Child", parent: @granted_folder)
     @member = create_user
     grant_or_bootstrap_access!(recording: @root_recording, actor: @member, role: :view)
-    access_recording = create_access_recording(parent_recording: @granted_folder, user: @member, role: :edit)
+    access_recording = create_access_recording(parent_recording: @granted_folder, user: @member, role: :admin)
     @token = issue_oauth_access_token_for(access_recording: access_recording, name: "Folder scope token")
   end
 

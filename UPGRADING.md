@@ -5,7 +5,7 @@
 Keys follow the root they were created in. No migration. `api_management_authorization_required` is gone.
 
 1. Bump the host gem to `1.26.0`. Gemspec ranges stay the same.
-2. Declare one root recordable type per API. The public API uses `config.root_type`. A named API uses `api.root_type`. Two APIs cannot use the same type; boot raises `ConfigurationError`.
+2. Declare one root recordable type on every API, including the public API. The public API uses `config.root_type`. A named API uses `api.root_type`. A blank `root_type` raises `ConfigurationError` at boot. Two APIs cannot use the same type.
 
    ```ruby
    RecordingStudioApi.configure do |config|
@@ -19,7 +19,7 @@ Keys follow the root they were created in. No migration. `api_management_authori
 
 3. Delete `config.api_management_authorization_required` and `api.api_management_authorization_required`.
 4. Stop passing `api:` to `ProvisionApiClient`, `ProvisionAccessRequest`, and `IssueTestCredential`. The access point's root type chooses the API. Stop accepting `api_key` on the new-key form.
-5. A token works only while its human owner can still open that root, and only on the API bound to that root's type. A key list on one root does not show keys from another.
+5. A token works only while its human owner can still open that root, and only on the API bound to that root's type. Creating a key runs that same check and refuses when the owner cannot open the root. A key list on one root does not show keys from another.
 6. Compare [v1.25.0...v1.26.0](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.25.0...v1.26.0).
 
 If you are still on `1.25.0` or older, complete

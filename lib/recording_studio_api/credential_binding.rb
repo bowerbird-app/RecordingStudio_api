@@ -19,20 +19,19 @@ module RecordingStudioApi
       return false if root.respond_to?(:kept?) && !root.kept?
       return false unless root.recordable_type.to_s == bound_type
 
-      access_point = credential.effective_access_recording&.parent_recording
-      return false if access_point.nil?
-      return false unless access_point.root_recording_or_self&.id == root.id
+      owner_can_open?(human_owner(credential, client), root)
+    rescue RecordingStudioApi::ConfigurationError
+      false
+    end
 
-      owner = human_owner(credential, client)
-      return false if owner.nil?
+    def owner_can_open?(owner, root)
+      return false if owner.nil? || root.nil?
 
       RecordingStudioAccessible.authorized?(
         actor: owner,
         recording: root,
         role: RecordingStudioApi.configuration.access_management_view_role
       )
-    rescue RecordingStudioApi::ConfigurationError
-      false
     end
 
     def root_for(credential)

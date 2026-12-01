@@ -28,7 +28,7 @@ module RecordingStudioApi
         claimed = {}
         each_api.each do |api|
           type_name = api.root_type.to_s
-          next if type_name.empty?
+          raise ConfigurationError, "#{api.name} must declare root_type" if type_name.empty?
 
           if (previous = claimed[type_name])
             raise ConfigurationError, "root type #{type_name} is already bound to #{previous}; #{api.name} cannot use it"
