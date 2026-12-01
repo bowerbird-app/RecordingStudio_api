@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The new and edit API key forms use a two-column grid. Every field sits in the first column, and the second column stays empty. Below the `md` breakpoint the form is one full-width column.
 - Rotate and Revoke on the edit page sit on the trailing edge of that first column, in line with the form.
-- The new-key form no longer posts `root_type`. The controller no longer permits it.
+- The new-key form no longer posts `root_type`. The controller no longer permits it. The requests chart link no longer copies `root_type`.
 
 ### Upgrade notes
 - Bump to `1.26.1`. No migration.

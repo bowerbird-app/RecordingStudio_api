@@ -5,7 +5,7 @@
 The new and edit key forms are a two-column grid. Fields sit in the first column. No migration.
 
 1. Bump the host gem to `1.26.1`. Gemspec ranges stay the same.
-2. Stop posting `api_client[root_type]` on the new-key form. The current root still chooses the API. A posted `root_type` is ignored.
+2. Stop posting `api_client[root_type]` on the new-key form. The current root still chooses the API. A posted `root_type` is ignored. The requests chart link no longer keeps a `root_type` query.
 3. Rotate and Revoke on the gem edit page sit with the form, on the trailing edge of the first column. A host that replaced `access_requests/edit` keeps its own actions.
 4. Compare [v1.26.0...v1.26.1](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.26.0...v1.26.1).
 

@@ -1,5 +1,5 @@
-<%= render FlatPack::Grid::Component.new(cols: 2, align: :start) do |grid| %>
-  <% grid.with_item do %>
+<%= render FlatPack::Grid::Component.new(cols: 2, align: :start, data: { api_key_form: "columns" }) do |grid| %>
+  <% grid.with_item(data: { api_key_form_column: "1" }) do %>
     <%= render FlatPack::Stack::Component.new(gap: :lg) do %>
       <% if local_assigns[:show_root_hidden] %>
         <%= form.hidden_field :root_recording_id, value: form_values.fetch(:root_recording_id) %>
