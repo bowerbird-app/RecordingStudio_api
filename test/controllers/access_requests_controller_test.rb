@@ -33,6 +33,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
       workspace_name: "UI Workspace",
       role: :admin
     )
+    switch_to_root(@workspace_root_recording)
   end
 
   test "renders the workspace access request form" do
