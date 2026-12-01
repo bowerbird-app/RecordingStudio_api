@@ -76,6 +76,7 @@ class ApiKeyHealthWidgetsTest < ActiveSupport::TestCase
       workspace_name: "Health count workspace",
       role: :admin
     )
+    configure_dummy_operations_api!
     _admin_root, admin_root_recording = create_admin_root_recording(name: "Health count admin")
     admin_access = create_access_recording(parent_recording: admin_root_recording, user: user, role: :admin)
     RecordingStudioApi::Admin::ApiAuthorization.provision!(
@@ -93,16 +94,14 @@ class ApiKeyHealthWidgetsTest < ActiveSupport::TestCase
       access_recording: admin_access,
       manager_actor: user,
       role: :admin,
-      name: "Other API expiring",
-      api: :operations
+      name: "Other API expiring"
     )
     other_stale = RecordingStudioApi::Services::ProvisionApiClient.call(
       access_point_recording: admin_root_recording,
       access_recording: admin_access,
       manager_actor: user,
       role: :admin,
-      name: "Other API stale",
-      api: :operations
+      name: "Other API stale"
     )
 
     assert other_expiring.success?, other_expiring.error

@@ -5,21 +5,21 @@ module RecordingStudioApi
     class ProvisionAccessRequest < RecordingStudio::Services::BaseService
       include RedactsHookSecrets
 
-      def initialize(access_point_recording:, actor:, role:, api_client_name:, expires_at: nil, api: :public)
+      def initialize(access_point_recording:, actor:, role:, api_client_name:, expires_at: nil)
         @access_point_recording = access_point_recording
         @actor = actor
         @role = role
         @api_client_name = api_client_name
         @expires_at = expires_at
-        @api_key = RecordingStudioApi.configuration.fetch_api(api).name
       end
 
       private
 
-      attr_reader :access_point_recording, :actor, :role, :api_client_name, :expires_at, :api_key
+      attr_reader :access_point_recording, :actor, :role, :api_client_name, :expires_at
 
       def perform
         return failure("Access point recording is required") if access_point_recording.nil?
+        return failure("API keys aren't available here") if bound_api_name.blank?
         return failure("Access point recording does not allow API access") unless valid_access_point_recording?
         return failure("Actor is required") if actor.nil?
         return failure("Access role is required") if role.blank?
@@ -35,8 +35,7 @@ module RecordingStudioApi
             manager_actor: actor,
             role: role,
             name: api_client_name,
-            expires_at: expires_at,
-            api: api_key
+            expires_at: expires_at
           )
 
           raise RecordingStudioApi::Error, provision_result.error if provision_result.failure?
@@ -53,8 +52,15 @@ module RecordingStudioApi
         failure(e)
       end
 
+      def bound_api_name
+        return @bound_api_name if defined?(@bound_api_name)
+
+        root = access_point_recording&.root_recording_or_self
+        @bound_api_name = root && RecordingStudioApi.configuration.api_for_root_type(root.recordable_type)&.name
+      end
+
       def valid_access_point_recording?
-        return false unless RecordingStudioApi.api_access_point_recordable_types(api: api_key).include?(access_point_recording.recordable_type)
+        return false unless RecordingStudioApi.api_access_point_recordable_types(api: bound_api_name).include?(access_point_recording.recordable_type)
 
         RecordingStudio.parent_allowed?(
           child_type: "RecordingStudio::Access",
@@ -74,7 +80,7 @@ module RecordingStudioApi
           role: role,
           api_client_name: api_client_name,
           expires_at: expires_at,
-          api_key: api_key
+          api_key: bound_api_name
         }
       end
 

@@ -19,7 +19,6 @@ class ScalarTestCredentialsController < ApplicationController
 
     revoke_scalar_test_auth_session!
     result = RecordingStudioApi::Services::IssueTestCredential.call(
-      api: scalar_test_auth_api,
       actor: scalar_test_auth_actor,
       access_point_recording: recording,
       role: params[:role],
@@ -52,11 +51,15 @@ class ScalarTestCredentialsController < ApplicationController
     recording_id = params[:access_point_recording_id].presence
     return if recording_id.blank?
 
-    RecordingStudio::Recording.unscoped
+    recording = RecordingStudio::Recording.unscoped
       .includes(:recordable)
       .where(recordable_type: RecordingStudioApi.api_recordable_types(api: scalar_test_auth_api))
       .kept
       .find_by(id: recording_id)
+    return if recording.nil?
+    return unless scalar_test_auth_recording_matches_api?(recording)
+
+    recording
   end
 
   def revoke_scalar_test_auth_session!

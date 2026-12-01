@@ -326,7 +326,8 @@ class ApiV1ResourceMetricsControllerTest < ActionDispatch::IntegrationTest
     RecordingStudio::Recording.create!(recordable: Folder.create!(name: "Child"), parent_recording: parent)
     create_folder("Sibling")
     user = create_user
-    access = grant_or_bootstrap_access!(recording: parent, actor: user, role: :view)
+    grant_or_bootstrap_access!(recording: @root_recording, actor: user, role: :view)
+    access = grant_or_bootstrap_access!(recording: parent, actor: user, role: :admin)
     token = issue_oauth_access_token_for(access_recording: access, name: "Folder scoped metrics")
     headers = bearer(token)
 

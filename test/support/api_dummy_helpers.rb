@@ -27,7 +27,7 @@ module ApiDummyHelpers # rubocop:disable Metrics/ModuleLength
     configuration.rate_limit_api_failed_auth_enabled = false
     configuration.rate_limit_api_enabled = false
     configuration.rate_limit_fail_closed = false
-    configuration.api_management_authorization_required = false
+    configuration.root_type = "Workspace"
     RecordingStudioApi.instance_variable_set(:@configuration, configuration)
     RecordingStudioApi::Concerns::RateLimiting.reset_redis_client!
     RecordingStudioApi::RateLimit::ProcessWindow.reset!
@@ -55,7 +55,7 @@ module ApiDummyHelpers # rubocop:disable Metrics/ModuleLength
         )
       end
       api.default_access = :read_only
-      api.api_management_authorization_required = true
+      api.root_type = "AdminRoot"
     end
     return if RecordingStudioApi.recordable_registration_for("AdminRoot", api: :operations)
 
@@ -152,7 +152,7 @@ module ApiDummyHelpers # rubocop:disable Metrics/ModuleLength
       client_secret: payload.fetch(:token)
     )
 
-    raise token_result.error unless token_result.success?
+    raise token_result.error.to_s unless token_result.success?
 
     token_result.value.fetch(:access_token)
   end
@@ -192,6 +192,56 @@ module ApiDummyHelpers # rubocop:disable Metrics/ModuleLength
 
   def delegated_oauth_access_token
     "rsoauth_at_#{SecureRandom.urlsafe_base64(32)}"
+  end
+
+  # Named-API credentials belong to the root type that API declares. A workspace
+  # access recording cannot mint an operations token; this hangs one on an admin root.
+  def bind_access_recording_to_api(api, access_recording)
+    api_name = api.to_s
+    return access_recording if api_name.blank? || api_name == "public"
+
+    definition = RecordingStudioApi.configuration.api(api_name)
+    definition.root_type = "AdminRoot" if definition.root_type.blank?
+    register_admin_root_on_api!(api_name)
+
+    parent = access_recording&.parent_recording
+    return access_recording if parent&.recordable_type.to_s == definition.root_type.to_s
+
+    actor = access_recording.recordable.actor
+    _recordable, recording = create_admin_root_recording(name: "Ops #{SecureRandom.hex(4)}")
+    grant_or_bootstrap_access!(recording: recording, actor: actor, role: :admin)
+  end
+
+  def register_admin_root_on_api!(api_name)
+    return if RecordingStudioApi.recordable_registration_for("AdminRoot", api: api_name)
+
+    RecordingStudioApi.register_recordable_type_api(
+      "AdminRoot",
+      api: api_name,
+      operations: %i[index show],
+      serializer: ->(recordable, **) { { name: recordable.name } },
+      output_keys: %i[name]
+    )
+  end
+
+  def issue_api_token_for(access_recording:, api:, name:)
+    bound = bind_access_recording_to_api(api, access_recording)
+    payload = provision_api_client_for(access_recording: bound, name: name)
+    token_result = RecordingStudioApi::Services::IssueOauthAccessToken.call(
+      grant_type: "client_credentials",
+      client_id: payload.fetch(:credential).oauth_client_id,
+      client_secret: payload.fetch(:token),
+      api: api
+    )
+    raise token_result.error.to_s unless token_result.success?
+
+    [token_result.value.fetch(:access_token), bound.parent_recording]
+  end
+
+  def create_admin_section_recording(root_recording:, name: "Section #{SecureRandom.hex(4)}")
+    ensure_admin_root_tables!
+    section = AdminSection.create!(key: "section-#{SecureRandom.hex(4)}", name: name)
+    RecordingStudio::Recording.create!(recordable: section, parent_recording: root_recording)
   end
 
   def provision_api_client_for(access_recording:, name: "OAuth client")
@@ -245,6 +295,17 @@ module ApiDummyHelpers # rubocop:disable Metrics/ModuleLength
     )
     return result.value if result.success?
 
+    manager = managing_actor_for_grant(recording)
+    if manager && manager != actor
+      granted = RecordingStudioAccessible.grant_access(
+        recording: recording,
+        actor: actor,
+        role: role,
+        manager_actor: manager
+      )
+      return granted.value if granted.success?
+    end
+
     if role.to_s == "admin"
       bootstrap = RecordingStudioAccessible.bootstrap_owner_access!(recording: recording, actor: actor)
       return bootstrap.value if bootstrap.success?
@@ -254,6 +315,17 @@ module ApiDummyHelpers # rubocop:disable Metrics/ModuleLength
       access = RecordingStudio::Access.create!(actor: actor, role: role)
       RecordingStudio::Recording.create!(recordable: access, parent_recording: recording)
     end
+  end
+
+  # A person cannot grant access to themselves. Use someone who already
+  # manages the recording, or its root, so the grant is one authorized? can see.
+  def managing_actor_for_grant(recording)
+    candidates = [recording, recording.root_recording_or_self].compact.uniq
+    candidates.each do |candidate|
+      entry = RecordingStudioAccessible.actors_with_access(recording: candidate, minimum_role: :admin).first
+      return entry.actor if entry&.actor
+    end
+    nil
   end
 
   def register_dummy_recordable_type_apis!

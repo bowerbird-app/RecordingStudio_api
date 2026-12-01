@@ -290,24 +290,11 @@ class ApiV1RegisteredEndpointsControllerTest < ActionDispatch::IntegrationTest
   end
 
   def issue_operations_token
-    provision_result = RecordingStudioApi::Services::ProvisionApiClient.call(
-      access_point_recording: access_point_recording_for(@access_recording),
-      manager_actor: access_manager_for(@access_recording),
-      role: @access_recording.recordable.role,
-      name: "Operations registered endpoint client",
-      api: :operations
+    token, = issue_api_token_for(
+      access_recording: @access_recording,
+      api: :operations,
+      name: "Operations registered endpoint client"
     )
-    raise provision_result.error unless provision_result.success?
-
-    payload = provision_result.value
-    token_result = RecordingStudioApi::Services::IssueOauthAccessToken.call(
-      grant_type: "client_credentials",
-      client_id: payload.fetch(:credential).oauth_client_id,
-      client_secret: payload.fetch(:token),
-      api: :operations
-    )
-    raise token_result.error unless token_result.success?
-
-    token_result.value.fetch(:access_token)
+    token
   end
 end

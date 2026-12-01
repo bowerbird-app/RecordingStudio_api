@@ -24,8 +24,12 @@ module RecordingStudioApi
       # rubocop:disable-next Metrics/AbcSize, Metrics/CyclomaticComplexity, Metrics/PerceivedComplexity
       def load_api_access_list
         @page = infinite_api_access_request? ? resolved_page : 1
-        root_type_filter = params[:root_type].presence
-        @scoped_root_recording = scoped_root_recording(params[:root_recording_id].presence)
+        @scoped_root_recording = keys_current_root
+        if @scoped_root_recording.nil?
+          assign_empty_api_access_list
+          return
+        end
+
         @scoped_parent_recording = scoped_parent_recording(
           resolved_parent_scope_recording_id,
           scoped_root_recording: @scoped_root_recording
@@ -35,7 +39,7 @@ module RecordingStudioApi
         scoped_recording = @scoped_parent_recording || @scoped_root_recording
         scoped_recording_ids = scoped_recording_filter_ids(scoped_recording, include_children: @include_children)
         visible_access_recording_ids = visible_api_client_access_recordings.map(&:id)
-        @can_manage_access_requests = access_management_policy.can_manage_any_recording?
+        @can_manage_access_requests = selected_api.present? && access_point_candidates_for_request.any?
 
         api_clients = RecordingStudioApi::ApiClient
           .includes(:credentials, access_recording: [:recordable, { parent_recording: :parent_recording }])
@@ -51,7 +55,6 @@ module RecordingStudioApi
           root_recording = access_recording.root_recording
           next if root_recording.nil?
           next if @scoped_root_recording.present? && root_recording.id != @scoped_root_recording.id
-          next if root_type_filter.present? && root_recording.recordable_type != root_type_filter
 
           access_point_recording = access_point_recording_for(access_recording)
           next if scoped_recording_ids.present? && !scoped_recording_ids.include?(access_point_recording&.id)
@@ -90,11 +93,7 @@ module RecordingStudioApi
         @api_access_rows = paged_rows_for(all_api_access_rows, page: @page)
         @api_access_has_more = more_rows?(all_api_access_rows, page: @page)
 
-        @access_list_subtitle = resolve_access_list_subtitle(
-          rows: all_api_access_rows,
-          scoped_recording: scoped_recording,
-          root_type_filter: root_type_filter
-        )
+        @access_list_subtitle = "API keys for #{place_name(@scoped_root_recording)}."
 
         load_api_key_chart_data(all_api_access_rows)
       end
@@ -268,27 +267,28 @@ module RecordingStudioApi
         RecordingStudioApi::ApiRequestLog.where(api_client_id: client_ids).group(:api_client_id).count
       end
 
-      def resolve_access_list_subtitle(rows:, scoped_recording:, root_type_filter:)
-        if scoped_recording.present?
-          return subtitle_for_scoped_recording(scoped_recording, rows) if scoped_recording.present?
-        end
-
-        unique_root_recordings = rows.filter_map { |row| row[:root_recording] }.uniq { |recording| recording.id }
-        return "API access below #{humanized_recording_type(unique_root_recordings.first)}." if unique_root_recordings.one?
-
-        return "API access below #{root_type_filter.to_s.demodulize.underscore.humanize}." if root_type_filter.present?
-
-        "API access below all roots."
+      def assign_empty_api_access_list
+        @scoped_parent_recording = nil
+        @include_children = include_children_filter?
+        @can_manage_access_requests = false
+        @api_access_rows = []
+        @api_access_has_more = false
+        @access_list_subtitle = "API keys for this workspace."
+        load_api_key_chart_data([])
       end
 
-      def scoped_root_recording(recording_id)
-        return nil if recording_id.blank?
+      def place_name(recording)
+        recordable = recording&.recordable
+        return "this workspace" if recordable.nil?
 
-        root_recording = RecordingStudio::Recording.includes(:recordable).find_by(id: recording_id)
-        raise RecordingStudioApi::AuthorizationError, "Root scope must reference a root recording" if root_recording.nil? || !root_recording.root?
+        %i[name title label].each do |attribute|
+          next unless recordable.respond_to?(attribute)
 
-        authorize_scope_recording_view!(root_recording)
-        root_recording
+          value = recordable.public_send(attribute).to_s.strip
+          return value if value.present?
+        end
+
+        "this workspace"
       end
 
       def resolved_parent_scope_recording_id
@@ -331,17 +331,6 @@ module RecordingStudioApi
         return [recording.id] unless include_children
 
         recording.subtree_recordings(include_self: true).pluck(:id)
-      end
-
-      def subtitle_for_scoped_recording(recording, rows)
-        access_points = rows.filter_map { |row| row[:access_point_recording] }.uniq { |access_point| access_point.id }
-        return "API access below #{recording_label(access_points.first)}." if access_points.one? && !access_points.first.root?
-
-        "API access below #{recording_label(recording)}."
-      end
-
-      def humanized_recording_type(recording)
-        recording.recordable_type.to_s.demodulize.underscore.humanize
       end
     end
   end

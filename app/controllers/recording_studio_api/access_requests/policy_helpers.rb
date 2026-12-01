@@ -31,39 +31,57 @@ module RecordingStudioApi
       end
 
       def visible_api_client_ids
-        @visible_api_client_ids ||= RecordingStudioApi::ApiClient
-                                    .includes(access_recording: [:recordable, { parent_recording: :parent_recording }])
-                                    .where(access_recording_id: visible_api_client_access_recordings.map(&:id))
-                                    .select { |api_client| api_client_management_policy.view?(api_client) }
-                                    .map(&:id)
+        return @visible_api_client_ids if defined?(@visible_api_client_ids)
+
+        @visible_api_client_ids = api_client_ids_on_current_root
       end
 
-      def manageable_root_recordings
-        access_management_policy.manageable_root_recordings
+      def api_client_ids_on_current_root
+        root = keys_current_root
+        return [] if root.nil?
+
+        RecordingStudioApi::ApiClient
+          .includes(access_recording: [:recordable, { parent_recording: :parent_recording }])
+          .where(access_recording_id: visible_api_client_access_recordings.map(&:id))
+          .select { |api_client| api_client.access_recording&.root_recording_id == root.id && api_client_management_policy.view?(api_client) }
+          .map(&:id)
+      end
+
+      def keys_current_root
+        return @keys_current_root if defined?(@keys_current_root)
+
+        recording = current_root_recording if respond_to?(:current_root_recording, true)
+        @keys_current_root = recording&.root? ? recording : nil
+      end
+
+      def require_bound_api_for_key_creation!
+        head :not_found if keys_current_root.nil? || selected_api.nil?
+      end
+
+      def reject_scope_outside_current_root!
+        root = keys_current_root
+        requested_id = requested_root_recording_id
+        if requested_id.present? && requested_id.to_s != root&.id.to_s
+          raise RecordingStudioApi::AuthorizationError, "API access list scope is not available for the current actor"
+        end
+
+        parent_id = params[:parent_recording_id].presence || params[:recording_id].presence
+        return if parent_id.blank?
+
+        recording = RecordingStudio::Recording.includes(:recordable).find_by(id: parent_id)
+        raise RecordingStudioApi::AuthorizationError, "Parent scope recording not found" if recording.nil?
+
+        recording_root_id = recording.root_recording_or_self&.id
+        return if root.present? && recording_root_id == root.id
+
+        raise RecordingStudioApi::AuthorizationError, "Parent scope must belong to the selected root"
       end
 
       def authorize_access_management_edit_for_new_request!
         access_point_recording = selected_access_point_recording_for_request
-        return if access_management_policy.can_manage_recording?(access_point_recording) && authorized_to_manage_selected_api?(access_point_recording)
-        return if opening_access_point_choice?
+        return if access_management_policy.can_manage_recording?(access_point_recording)
 
         raise RecordingStudioApi::AuthorizationError, "API access management requires higher access"
-      end
-
-      def authorized_to_manage_selected_api?(access_point_recording)
-        api = selected_api
-        return true unless api.api_management_authorization_required
-        return false if access_point_recording.nil?
-
-        root_recording = access_point_recording.root_recording_or_self
-        return false unless RecordingStudioApi.configuration.admin_root_recordable_type_names.include?(root_recording.recordable_type)
-
-        RecordingStudioApi::Admin::ApiAuthorization.authorized?(
-          actor: current_request_actor,
-          api: api,
-          root_recording: root_recording,
-          role: RecordingStudioApi.configuration.access_management_edit_role
-        )
       end
 
       def authorize_access_management_edit_for_loaded_client!
@@ -78,24 +96,6 @@ module RecordingStudioApi
         return requested_recording if requested_access_point_recording_id.present? || requested_recording.present?
 
         candidates.first
-      end
-
-      # An admin root can open the new form for an API whose access points live
-      # elsewhere (public keys on a workspace). A workspace that is not an
-      # access point for the selected API stays forbidden.
-      def opening_access_point_choice?
-        return false unless show_access_point_root_choice?
-        return false unless admin_root_recording?(selected_root_recording)
-        return false unless access_management_policy.can_manage_recording?(selected_root_recording)
-        return true if action_name == "new"
-
-        manageable_access_point_roots.empty?
-      end
-
-      def manageable_root_recording?(recording)
-        return false unless recording&.root?
-
-        manageable_root_recordings.any? { |candidate| candidate.id == recording.id }
       end
 
       def access_point_recording_for(access_recording)

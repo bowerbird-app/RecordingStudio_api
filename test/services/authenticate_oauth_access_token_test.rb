@@ -89,7 +89,7 @@ class AuthenticateOauthAccessTokenTest < ActiveSupport::TestCase
     assert_nil @credential.reload.last_used_at
   end
 
-  test "authenticates a public delegated oauth client on a named api" do
+  test "rejects a public delegated oauth client on an api bound to a different root type" do
     RecordingStudioApi.configuration.api(:wp_plugin_demo)
     token = delegated_oauth_access_token
     register_delegated_oauth_access_token(credential: @credential, token: token)
@@ -99,9 +99,9 @@ class AuthenticateOauthAccessTokenTest < ActiveSupport::TestCase
       api: :wp_plugin_demo
     )
 
-    assert result.success?, result.error
-    assert_equal @credential.api_client_id, result.value.api_client.id
-    assert_equal "wp_plugin_demo", result.value.api_key
+    assert result.failure?
+    assert_equal "Bearer access token is invalid", result.error
+    assert_nil @credential.reload.last_used_at
   end
 
   test "rejects a confidential delegated oauth client bound to another api" do

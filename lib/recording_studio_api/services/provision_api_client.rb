@@ -7,30 +7,22 @@ module RecordingStudioApi
     class ProvisionApiClient < RecordingStudio::Services::BaseService
       include RedactsHookSecrets
 
-      def initialize(name:, access_recording: nil, access_point_recording: nil, manager_actor: nil, role: nil, expires_at: nil, api: :public)
+      def initialize(name:, access_recording: nil, access_point_recording: nil, manager_actor: nil, role: nil, expires_at: nil)
         @access_recording = access_recording
         @access_point_recording = access_point_recording
         @manager_actor = manager_actor
         @role = role
         @name = name
         @expires_at = expires_at
-        @api_key = RecordingStudioApi.configuration.fetch_api(api).name
       end
 
       private
 
-      attr_reader :access_recording, :access_point_recording, :manager_actor, :role, :name, :expires_at, :api_key
+      attr_reader :access_recording, :access_point_recording, :manager_actor, :role, :name, :expires_at
 
       def perform
-        return failure("Access point recording is required") if resolved_access_point_recording.nil?
-        return failure("Access point recording does not allow API access") unless valid_access_point_recording?
-        return failure("Manager actor is required") if resolved_manager_actor.nil?
-        return failure("Access role is required") if resolved_role.blank?
-        return failure("API client name is required") if name.blank?
-        return failure("Access recording must point to RecordingStudio::Access") if access_recording.present? && access_recording.recordable_type != "RecordingStudio::Access"
-        return failure("Not authorized to manage access") unless access_management_policy.can_manage_recording?(resolved_access_point_recording)
-        return failure("Requested API access role exceeds the manager's access") unless access_management_policy.can_assign_role?(resolved_access_point_recording, resolved_role)
-        return failure("Not authorized to manage the selected API") unless authorized_to_manage_api?
+        error = creation_error
+        return failure(error) if error
 
         token = Token.generate
         payload = nil
@@ -84,7 +76,7 @@ module RecordingStudioApi
         ApiClient.create!(
           id: SecureRandom.uuid,
           name: name,
-          api_key: api_key,
+          api_key: resolved_api_key,
           owner: resolved_manager_actor
         )
       end
@@ -118,27 +110,19 @@ module RecordingStudioApi
         @access_management_policy ||= RecordingStudioApi::AccessManagementPolicy.new(actor: resolved_manager_actor)
       end
 
+      def resolved_api_key
+        return @resolved_api_key if defined?(@resolved_api_key)
+
+        root = resolved_access_point_recording&.root_recording_or_self
+        @resolved_api_key = root && RecordingStudioApi.configuration.api_for_root_type(root.recordable_type)&.name
+      end
+
       def valid_access_point_recording?
-        return false unless RecordingStudioApi.api_access_point_recordable_types(api: api_key).include?(resolved_access_point_recording.recordable_type)
+        return false unless RecordingStudioApi.api_access_point_recordable_types(api: resolved_api_key).include?(resolved_access_point_recording.recordable_type)
 
         RecordingStudio.parent_allowed?(
           child_type: "RecordingStudio::Access",
           parent_recording: resolved_access_point_recording
-        )
-      end
-
-      def authorized_to_manage_api?
-        api = RecordingStudioApi.configuration.fetch_api(api_key)
-        return true unless api.api_management_authorization_required
-
-        root_recording = resolved_access_point_recording.root_recording_or_self
-        return false unless RecordingStudioApi.configuration.admin_root_recordable_type_names.include?(root_recording.recordable_type)
-
-        RecordingStudioApi::Admin::ApiAuthorization.authorized?(
-          actor: resolved_manager_actor,
-          api: api,
-          root_recording: root_recording,
-          role: RecordingStudioApi.configuration.access_management_edit_role
         )
       end
 
@@ -151,14 +135,33 @@ module RecordingStudioApi
           role: role,
           name: name,
           expires_at: expires_at,
-          api_key: api_key
+          api_key: resolved_api_key
         }
+      end
+
+      def creation_error
+        return "Access point recording is required" if resolved_access_point_recording.nil?
+        return "API keys aren't available here" if resolved_api_key.blank?
+        return "Access point recording does not allow API access" unless valid_access_point_recording?
+        return "Manager actor is required" if resolved_manager_actor.nil?
+        return "Access role is required" if resolved_role.blank?
+        return "API client name is required" if name.blank?
+        return "Access recording must point to RecordingStudio::Access" if access_recording.present? && access_recording.recordable_type != "RecordingStudio::Access"
+        return "Not authorized to manage access" unless access_management_policy.can_manage_recording?(resolved_access_point_recording)
+        return "The owner needs access here" unless owner_can_open_root?
+        return "Requested API access role exceeds the manager's access" unless access_management_policy.can_assign_role?(resolved_access_point_recording, resolved_role)
+
+        nil
+      end
+
+      def owner_can_open_root?
+        CredentialBinding.owner_can_open?(resolved_manager_actor, resolved_access_point_recording.root_recording_or_self)
       end
 
       def resolved_expiry
         return expires_at if expires_at.present?
 
-        ttl = RecordingStudioApi::ApiRuntimePolicy.for(api_key).credential_ttl
+        ttl = RecordingStudioApi::ApiRuntimePolicy.for(resolved_api_key).credential_ttl
         ttl.present? ? Time.current + ttl : nil
       end
     end

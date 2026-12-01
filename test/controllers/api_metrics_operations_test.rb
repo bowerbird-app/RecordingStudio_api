@@ -467,7 +467,6 @@ class ApiMetricsOperationsTest < ActionDispatch::IntegrationTest
 
   def issue_operations_token(manager, access_point)
     issued = RecordingStudioApi::Services::IssueTestCredential.call(
-      api: :operations,
       actor: manager,
       access_point_recording: access_point,
       role: :view,
@@ -480,19 +479,8 @@ class ApiMetricsOperationsTest < ActionDispatch::IntegrationTest
 
   def issue_unauthorized_operations_token
     outsider = create_user
-    root_recording, = create_access_recording_for(user: outsider)
-    was_required = RecordingStudioApi.configuration.fetch_api(:operations).api_management_authorization_required
-    RecordingStudioApi.configuration.api(:operations) { |api| api.api_management_authorization_required = false }
-    issued = RecordingStudioApi::Services::IssueTestCredential.call(
-      api: :operations,
-      actor: outsider,
-      access_point_recording: root_recording,
-      role: :view,
-      name: "Unauthorized operations metrics"
-    )
-    RecordingStudioApi.configuration.api(:operations) { |api| api.api_management_authorization_required = was_required }
-    raise issued.error unless issued.success?
-
-    issued.value.fetch(:access_token)
+    _admin_root, admin_root = create_admin_root_recording(name: "Outsider admin #{SecureRandom.hex(4)}")
+    create_access_recording(parent_recording: admin_root, user: outsider, role: :admin)
+    issue_operations_token(outsider, admin_root)
   end
 end

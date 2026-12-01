@@ -37,7 +37,11 @@ module RecordingStudioApi
                anchor_url: context.params[:anchor_url] || context.params["anchor_url"]
              )
            },
-           style: :primary
+           style: :primary,
+           visible_if: lambda { |*args|
+             context = args.reverse.find { |argument| argument.respond_to?(:root_recording) }
+             ApiSectionFactory.create_key_visible?(context, "operations")
+           }
 
       link :settings,
            text: "API settings",

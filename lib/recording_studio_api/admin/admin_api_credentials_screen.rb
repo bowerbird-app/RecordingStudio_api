@@ -6,7 +6,7 @@ module RecordingStudioApi
       key "admin_api_credentials"
       icon :key
       title "API credentials"
-      subtitle "Review and revoke API credentials across all roots."
+      subtitle "Review and revoke API keys."
 
       query do |context|
         if RecordingStudioApi::Admin::ApiAuthorization.authorized?(

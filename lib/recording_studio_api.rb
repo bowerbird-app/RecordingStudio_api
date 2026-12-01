@@ -17,6 +17,7 @@ require "recording_studio_api/routing"
 require "recording_studio_api/authorized_by"
 require "recording_studio_api/authenticated_client"
 require "recording_studio_api/access_grant"
+require "recording_studio_api/credential_binding"
 require "recording_studio_api/handler_scope"
 require "recording_studio_api/scoped_recording"
 require "recording_studio_api/handler_guard"
@@ -106,6 +107,10 @@ module RecordingStudioApi
 
     def api(name = :public)
       configuration.fetch_api(name)
+    end
+
+    def api_for_root_type(type_name)
+      configuration.api_for_root_type(type_name)
     end
 
     def register_token_authenticator(authenticator = nil, &block)

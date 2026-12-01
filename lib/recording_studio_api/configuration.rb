@@ -2,6 +2,7 @@
 
 require_relative "configuration/layout_setting"
 require_relative "configuration/rate_limit_validation"
+require_relative "configuration/root_type_binding"
 require_relative "billing_codes"
 require_relative "action_registry"
 require_relative "registered_endpoint_registry"
@@ -21,7 +22,6 @@ module RecordingStudioApi
                   :oauth_grants,
                   :access_management_view_role,
                   :access_management_edit_role,
-                  :api_management_authorization_required,
                   :token_digest_pepper,
                   :capability_action_role_resolver,
                   :admin_dashboard_path_resolver,
@@ -70,6 +70,7 @@ module RecordingStudioApi
 
     include LayoutSetting
     include RateLimitValidation
+    include RootTypeBinding
     include BillingCodeList
 
     attr_reader :hooks, :action_registry, :registered_endpoint_registry, :recordable_registry, :resource_handler_registry, :default_api_version, :api_version_profiles, :capability_action_roles, :layout, :layout_name
@@ -83,7 +84,7 @@ module RecordingStudioApi
       @oauth_grants = {}
       @access_management_view_role = :view
       @access_management_edit_role = :admin
-      @api_management_authorization_required = true
+      @root_type = nil
       @token_digest_pepper = ENV["RECORDING_STUDIO_API_TOKEN_DIGEST_PEPPER"].presence
       @capability_action_roles = {}
       @capability_action_role_resolver = nil
@@ -162,7 +163,7 @@ module RecordingStudioApi
         timeout: timeout,
         credential_ttl: credential_ttl,
         access_token_ttl: access_token_ttl,
-        api_management_authorization_required: api_management_authorization_required,
+        root_type: root_type,
         token_digest_pepper_present: token_digest_pepper.present?,
         token_authenticators_count: token_authenticators.count,
         oauth_grant_types: oauth_grants.keys,
@@ -284,6 +285,7 @@ module RecordingStudioApi
       MetricCatalog.validate_configured!(recordable_registry, api: "public")
       @apis.each_value(&:validate!)
       validate_access_management_roles!
+      validate_root_types!
       validate_capability_action_role_resolver!
       validate_api_versions!
       validate_documentation!

@@ -5,8 +5,7 @@ module RecordingStudioApi
     class IssueTestCredential < RecordingStudio::Services::BaseService
       include RedactsHookSecrets
 
-      def initialize(api:, actor:, access_point_recording:, role:, name: nil)
-        @api_key = RecordingStudioApi.configuration.fetch_api(api).name
+      def initialize(actor:, access_point_recording:, role:, name: nil)
         @actor = actor
         @access_point_recording = access_point_recording
         @role = role.to_s
@@ -15,7 +14,7 @@ module RecordingStudioApi
 
       private
 
-      attr_reader :api_key, :actor, :access_point_recording, :role, :name
+      attr_reader :actor, :access_point_recording, :role, :name
 
       def perform
         return failure("Actor is required") if actor.nil?
@@ -26,7 +25,6 @@ module RecordingStudioApi
         payload = nil
         ActiveRecord::Base.transaction do
           provision = ProvisionApiClient.call(
-            api: api_key,
             access_point_recording: access_point_recording,
             manager_actor: actor,
             role: role,
@@ -35,8 +33,9 @@ module RecordingStudioApi
           raise RecordingStudioApi::Error, provision.error if provision.failure?
 
           credential = provision.value.fetch(:credential)
+          client_api = credential.api_client.api_key
           issued = IssueOauthAccessToken.call(
-            api: api_key,
+            api: client_api,
             grant_type: "client_credentials",
             client_id: credential.oauth_client_id,
             client_secret: provision.value.fetch(:token)
@@ -51,7 +50,7 @@ module RecordingStudioApi
             scope_recording: access_point_recording,
             root_recording: access_point_recording.root_recording_or_self,
             role: provision.value.fetch(:access_recording).recordable.role.to_s,
-            api: api_key
+            api: client_api
           )
         end
 

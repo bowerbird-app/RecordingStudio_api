@@ -37,13 +37,79 @@ class ApiV1TokenOwnerAccessTest < ActionDispatch::IntegrationTest
     assert revoked.success?
 
     get "/recording_studio_api/api/v1/pages", headers: bearer(token)
-    assert_response :forbidden
+    assert_response :unauthorized
 
     get "/recording_studio_api/api/v1/pages/#{page.id}", headers: bearer(token)
-    assert_response :not_found
+    assert_response :unauthorized
 
     grant = grant_for(client)
     assert_not_includes grant.accessible_recordings.pluck(:id), page.id
+  end
+
+  test "an operations token stops working when its owner loses the admin root" do
+    configure_dummy_operations_api!
+    RecordingStudioApi.register_default_resource_actions!(api: :operations)
+    owner = create_user
+    _admin_root, admin_root = create_admin_root_recording(name: "Ops access")
+    owner_access = grant_or_bootstrap_access!(recording: admin_root, actor: owner, role: :admin)
+    other = create_user
+    grant_or_bootstrap_access!(recording: admin_root, actor: other, role: :admin)
+    token, client = issue_owner_token(access_point: admin_root, manager: owner, role: :admin, name: "Ops key")
+
+    assert_equal "operations", client.api_key
+    get "/recording_studio_api/apis/operations/v1/admin_roots/#{admin_root.id}", headers: bearer(token)
+    assert_response :success
+
+    revoked = RecordingStudioAccessible::Services::RevokeRecordingAccess.call(
+      recording: admin_root,
+      access_recording: owner_access,
+      manager_actor: other,
+      allow_last_admin_removal: true
+    )
+    assert revoked.success?
+
+    get "/recording_studio_api/apis/operations/v1/admin_roots/#{admin_root.id}", headers: bearer(token)
+    assert_response :unauthorized
+  end
+
+  test "a delegated token stops when the authorizing user loses the root" do
+    keeper = create_user(email: "delegated-keeper@example.com")
+    root, = create_access_recording_for(user: keeper, role: :admin)
+    authorizer = create_user(email: "delegated-authorizer@example.com")
+    authorizer_access = grant_or_bootstrap_access!(recording: root, actor: authorizer, role: :admin)
+    page = create_page_recording(root_recording: root)
+    provisioned = RecordingStudioApi::Services::ProvisionApiClient.call(
+      access_point_recording: root,
+      manager_actor: keeper,
+      role: :admin,
+      name: "Delegated key"
+    )
+    assert provisioned.success?, provisioned.error
+
+    authorization = Struct.new(:manager_actor).new(authorizer)
+    credential = DelegatedOwnerCredential.new(
+      api_client: provisioned.value.fetch(:api_client),
+      access_recording: provisioned.value.fetch(:api_client).access_recording,
+      authorization: authorization
+    )
+    token = register_delegated_oauth_access_token(
+      credential: credential,
+      token: delegated_oauth_access_token
+    )
+
+    get "/recording_studio_api/api/v1/pages/#{page.id}", headers: bearer(token)
+    assert_response :success
+
+    revoked = RecordingStudioAccessible::Services::RevokeRecordingAccess.call(
+      recording: root,
+      access_recording: authorizer_access,
+      manager_actor: keeper,
+      allow_last_admin_removal: true
+    )
+    assert revoked.success?
+
+    get "/recording_studio_api/api/v1/pages/#{page.id}", headers: bearer(token)
+    assert_response :unauthorized
   end
 
   test "a token anchored on a folder sees only that subtree" do
@@ -178,6 +244,7 @@ class ApiV1TokenOwnerAccessTest < ActionDispatch::IntegrationTest
     raise provisioned.error.to_s unless provisioned.success?
 
     issued = RecordingStudioApi::Services::IssueOauthAccessToken.call(
+      api: provisioned.value.fetch(:api_client).api_key,
       grant_type: "client_credentials",
       client_id: provisioned.value.fetch(:credential).oauth_client_id,
       client_secret: provisioned.value.fetch(:token)
@@ -195,6 +262,42 @@ class ApiV1TokenOwnerAccessTest < ActionDispatch::IntegrationTest
       access_recording: access_recording,
       root_recording: access_recording.root_recording
     )
+  end
+
+  class DelegatedOwnerCredential
+    def initialize(api_client:, access_recording:, authorization:)
+      @api_client = api_client
+      @access_recording = access_recording
+      @authorization = authorization
+    end
+
+    attr_reader :api_client, :authorization
+
+    def oauth_authorization
+      authorization
+    end
+
+    def effective_access_recording
+      @access_recording
+    end
+
+    def effective_access_recording_id
+      @access_recording.id
+    end
+
+    def active_for_authentication?
+      true
+    end
+
+    def last_used_at
+      nil
+    end
+
+    def update_column(*)
+      nil
+    end
+
+    def revoke_tokens_on_expiry!(*); end
   end
 
   def bearer(token)

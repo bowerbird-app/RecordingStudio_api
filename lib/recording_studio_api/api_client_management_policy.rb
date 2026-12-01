@@ -20,30 +20,12 @@ module RecordingStudioApi
 
     def authorized?(api_client, role:)
       return false if actor.nil? || api_client.nil?
-      return false unless RecordingStudioAccessible.authorized?(
+
+      RecordingStudioAccessible.authorized?(
         actor: actor,
         recording: access_point_recording(api_client),
         role: role
       )
-
-      authorized_for_api_admin?(api_client, role: role)
-    end
-
-    def authorized_for_api_admin?(api_client, role:)
-      api = RecordingStudioApi.configuration.fetch_api(api_client.api_key)
-      return true unless api.api_management_authorization_required
-
-      root_recording = api_client.root_recording
-      return false if root_recording.nil?
-
-      RecordingStudioApi::Admin::ApiAuthorization.authorized?(
-        actor: actor,
-        api: api,
-        root_recording: root_recording,
-        role: role
-      )
-    rescue RecordingStudioApi::ConfigurationError
-      false
     end
 
     def access_point_recording(api_client)

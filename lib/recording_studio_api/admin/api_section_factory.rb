@@ -22,13 +22,16 @@ module RecordingStudioApi
                        text: "Create API key",
                        url: lambda { |context|
                          context.controller.recording_studio_api.new_api_client_path(
-                           api_key: definition.name,
                            root_recording_id: context.root_recording&.id,
                            close_url: NavigationUrlHelpers.admin_screen_url(context, "api_keys", api_key: definition.name),
                            anchor_url: context.params[:anchor_url] || context.params["anchor_url"]
                          )
                        },
-                       style: :primary
+                       style: :primary,
+                       visible_if: lambda { |*args|
+                         context = args.reverse.find { |argument| argument.respond_to?(:root_recording) }
+                         create_key_visible?(context, definition.name)
+                       }
           section.link :clients,
                        text: "API keys",
                        url: ->(context) { NavigationUrlHelpers.admin_screen_url(context, "api_keys", api_key: definition.name) },
@@ -80,13 +83,16 @@ module RecordingStudioApi
                        text: "Create API credential",
                        url: lambda { |context|
                          context.controller.recording_studio_api.new_api_client_path(
-                           api_key: definition.name,
                            root_recording_id: context.root_recording&.id,
                            close_url: NavigationUrlHelpers.admin_screen_url(context, "admin_api_credentials", api_key: definition.name),
                            anchor_url: context.params[:anchor_url] || context.params["anchor_url"]
                          )
                        },
-                       style: :primary
+                       style: :primary,
+                       visible_if: lambda { |*args|
+                         context = args.reverse.find { |argument| argument.respond_to?(:root_recording) }
+                         create_key_visible?(context, definition.name)
+                       }
           section.link :settings,
                        text: "API settings",
                        url: lambda { |context|
@@ -102,6 +108,13 @@ module RecordingStudioApi
             section.widget widget_key, params: { api_key: definition.name }
           end
         end
+      end
+
+      def create_key_visible?(context, api_name)
+        root = context.respond_to?(:root_recording) ? context.root_recording : nil
+        return false if root.nil?
+
+        RecordingStudioApi.configuration.api_for_root_type(root.recordable_type)&.name.to_s == api_name.to_s
       end
 
       def user_section_key(api_key)

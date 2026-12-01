@@ -104,7 +104,7 @@ module RecordingStudioApi
           return false
         end
 
-        true
+        CredentialBinding.allow?(credential, api_key)
       end
 
       def dummy_client_secret_digest

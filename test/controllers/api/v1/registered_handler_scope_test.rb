@@ -573,8 +573,8 @@ class ApiV1RegisteredHandlerScopeTest < ActionDispatch::IntegrationTest
 
     @calls.clear
     post "/recording_studio_api/api/v1/owner-notes", headers: bearer, as: :json
-    assert_response :forbidden
-    assert_equal unauthorized_role_message(:edit), JSON.parse(response.body).dig("error", "message")
+    assert_response :unauthorized
+    assert_equal "Bearer access token is invalid", JSON.parse(response.body).dig("error", "message")
     assert_empty @calls
   end
 

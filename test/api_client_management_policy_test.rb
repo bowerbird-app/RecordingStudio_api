@@ -36,8 +36,7 @@ class ApiClientManagementPolicyTest < ActiveSupport::TestCase
       access_point_recording: @admin_section_recording,
       manager_actor: @owner,
       role: :admin,
-      name: "Protected operations client",
-      api: :operations
+      name: "Protected operations client"
     )
     assert provision.success?, provision.error
     @api_client = provision.value.fetch(:api_client)
@@ -50,43 +49,33 @@ class ApiClientManagementPolicyTest < ActiveSupport::TestCase
     Current.actor = nil if defined?(Current)
   end
 
-  test "denies a recording manager without access to the protected API admin recording" do
-    policy = RecordingStudioApi::ApiClientManagementPolicy.new(actor: @delegated_manager)
+  test "manage follows the role on the access point" do
+    manager_policy = RecordingStudioApi::ApiClientManagementPolicy.new(actor: @delegated_manager)
 
-    refute policy.view?(@api_client)
-    refute policy.manage?(@api_client)
+    assert manager_policy.view?(@api_client)
+    assert manager_policy.manage?(@api_client)
+
+    viewer = create_user(email: "api-policy-viewer@example.com")
+    grant_access(@admin_section_recording, actor: viewer, role: :view, manager_actor: @owner)
+    viewer_policy = RecordingStudioApi::ApiClientManagementPolicy.new(actor: viewer)
+
+    assert viewer_policy.view?(@api_client)
+    refute viewer_policy.manage?(@api_client)
   end
 
-  test "allows viewing but not management with view access to the API admin recording" do
-    grant_access(@admin_root_recording, actor: @delegated_manager, role: :view, manager_actor: @owner)
-    policy = RecordingStudioApi::ApiClientManagementPolicy.new(actor: @delegated_manager)
+  test "direct credential rotation follows the access point role" do
+    viewer = create_user(email: "api-policy-rotator@example.com")
+    grant_access(@admin_section_recording, actor: viewer, role: :view, manager_actor: @owner)
+    denied = RecordingStudioApi::Services::RotateApiCredential.call(api_client: @api_client, actor: viewer)
 
-    assert policy.view?(@api_client)
-    refute policy.manage?(@api_client)
-  end
-
-  test "allows management with edit access to both the client scope and API admin recording" do
-    grant_access(
-      @admin_root_recording,
-      actor: @delegated_manager,
-      role: RecordingStudioApi.configuration.access_management_edit_role,
-      manager_actor: @owner
-    )
-    policy = RecordingStudioApi::ApiClientManagementPolicy.new(actor: @delegated_manager)
-
-    assert policy.view?(@api_client)
-    assert policy.manage?(@api_client)
-  end
-
-  test "direct credential rotation fails without protected API admin access" do
-    result = RecordingStudioApi::Services::RotateApiCredential.call(
-      api_client: @api_client,
-      actor: @delegated_manager
-    )
-
-    assert result.failure?
-    assert_equal "Actor is not authorized to manage this API client", result.error
+    assert denied.failure?
+    assert_equal "Actor is not authorized to manage this API client", denied.error
     assert_nil @credential.reload.revoked_at
+
+    rotated = RecordingStudioApi::Services::RotateApiCredential.call(api_client: @api_client, actor: @delegated_manager)
+
+    assert rotated.success?, rotated.error
+    assert_not_nil @credential.reload.revoked_at
   end
 
   private

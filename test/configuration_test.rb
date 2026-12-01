@@ -111,6 +111,7 @@ class ConfigurationTest < Minitest::Test
   end
 
   def test_documentation_requires_an_explicit_access_policy_when_enabled
+    @configuration.root_type = "Workspace"
     @configuration.documentation_enabled = true
 
     error = assert_raises(RecordingStudioApi::ConfigurationError) { @configuration.validate! }
@@ -120,6 +121,7 @@ class ConfigurationTest < Minitest::Test
     @configuration.validate!
 
     operations = @configuration.api(:operations)
+    operations.root_type = "AdminRoot"
     operations.documentation_enabled = true
     error = assert_raises(RecordingStudioApi::ConfigurationError) { @configuration.validate! }
     assert_includes error.message, "documentation_access"
@@ -135,8 +137,9 @@ class ConfigurationTest < Minitest::Test
     @configuration.api_request_logging_payload_mode = "filtered"
     @configuration.api_request_log_allowed_param_keys = %w[query]
 
+    @configuration.root_type = "Workspace"
     operations_api = @configuration.api(:operations) do |api|
-      api.api_management_authorization_required = true
+      api.root_type = "AdminRoot"
       api.access_token_ttl = 5.minutes
       api.rate_limit_api_read_requests = 20
       api.api_request_log_allowed_param_keys << "cursor"
@@ -147,11 +150,32 @@ class ConfigurationTest < Minitest::Test
     assert_equal 20, operations_api.rate_limit_api_read_requests
     assert_equal "filtered", operations_api.api_request_logging_payload_mode
     assert_equal %w[query cursor], operations_api.api_request_log_allowed_param_keys
-    assert operations_api.api_management_authorization_required
+    assert_equal "AdminRoot", operations_api.root_type
+    assert_equal "Workspace", @configuration.root_type
+    assert_nil @configuration.api(:billing).root_type
     assert_equal 20.minutes, @configuration.access_token_ttl
     assert_equal 75, @configuration.rate_limit_api_read_requests
     assert_equal %w[query], @configuration.api_request_log_allowed_param_keys
-    assert @configuration.api_management_authorization_required
+    refute_equal @configuration.root_type, operations_api.root_type
+  end
+
+  def test_two_apis_cannot_claim_the_same_root_type
+    @configuration.root_type = "Workspace"
+    @configuration.api(:operations) { |api| api.root_type = "Workspace" }
+
+    error = assert_raises(RecordingStudioApi::ConfigurationError) { @configuration.validate! }
+    assert_includes error.message, "Workspace"
+    assert_includes error.message, "operations"
+  end
+
+  def test_api_for_root_type_returns_the_api_bound_to_that_type
+    @configuration.root_type = "Workspace"
+    operations = @configuration.api(:operations) { |api| api.root_type = "AdminRoot" }
+
+    assert_equal @configuration, @configuration.api_for_root_type("Workspace")
+    assert_equal operations, @configuration.api_for_root_type("AdminRoot")
+    assert_nil @configuration.api_for_root_type("Folder")
+    assert_nil @configuration.api_for_root_type("")
   end
 
   def test_api_names_are_normalized_and_invalid_names_are_rejected
@@ -801,7 +825,18 @@ class ConfigurationTest < Minitest::Test
     assert_kind_of RecordingStudioApi::Configuration, RecordingStudioApi.configuration
   end
 
+  def test_validate_requires_a_root_type_on_every_api
+    error = assert_raises(RecordingStudioApi::ConfigurationError) { @configuration.validate! }
+    assert_equal "public must declare root_type", error.message
+
+    @configuration.root_type = "Workspace"
+    @configuration.api(:operations)
+    error = assert_raises(RecordingStudioApi::ConfigurationError) { @configuration.validate! }
+    assert_equal "operations must declare root_type", error.message
+  end
+
   def test_validate_rejects_non_positive_access_token_ttl
+    @configuration.root_type = "Workspace"
     @configuration.access_token_ttl = 0
 
     error = assert_raises(RecordingStudioApi::ConfigurationError) { @configuration.validate! }
@@ -810,6 +845,7 @@ class ConfigurationTest < Minitest::Test
   end
 
   def test_validate_rejects_negative_credential_ttl
+    @configuration.root_type = "Workspace"
     @configuration.credential_ttl = -1.second
 
     error = assert_raises(RecordingStudioApi::ConfigurationError) { @configuration.validate! }
@@ -818,12 +854,14 @@ class ConfigurationTest < Minitest::Test
   end
 
   def test_validate_allows_nil_credential_ttl
+    @configuration.root_type = "Workspace"
     @configuration.credential_ttl = nil
 
     @configuration.validate!
   end
 
   def test_validate_rejects_non_boolean_rate_limit_check_fail_closed
+    @configuration.root_type = "Workspace"
     @configuration.rate_limit_check_fail_closed = "yes"
 
     error = assert_raises(RecordingStudioApi::ConfigurationError) { @configuration.validate! }
@@ -832,12 +870,14 @@ class ConfigurationTest < Minitest::Test
   end
 
   def test_validate_accepts_boolean_rate_limit_check_fail_closed
+    @configuration.root_type = "Workspace"
     @configuration.rate_limit_check_fail_closed = true
 
     @configuration.validate!
   end
 
   def test_validate_rejects_invalid_enabled_rate_limit_bucket
+    @configuration.root_type = "Workspace"
     @configuration.rate_limit_oauth_enabled = true
     @configuration.rate_limit_oauth_requests = 0
 
@@ -847,6 +887,7 @@ class ConfigurationTest < Minitest::Test
   end
 
   def test_validate_rejects_invalid_enabled_api_fallback_rate_limit
+    @configuration.root_type = "Workspace"
     @configuration.rate_limit_api_enabled = true
     @configuration.rate_limit_api_read_requests = 0
     @configuration.rate_limit_api_requests = 0
@@ -857,6 +898,7 @@ class ConfigurationTest < Minitest::Test
   end
 
   def test_validate_rejects_negative_enabled_api_rate_limit_override
+    @configuration.root_type = "Workspace"
     @configuration.rate_limit_api_enabled = true
     @configuration.rate_limit_api_write_requests = -1
 
@@ -866,6 +908,7 @@ class ConfigurationTest < Minitest::Test
   end
 
   def test_validate_rejects_invalid_configured_retention_duration
+    @configuration.root_type = "Workspace"
     @configuration.api_request_log_retention_days = 0
 
     error = assert_raises(RecordingStudioApi::ConfigurationError) { @configuration.validate! }

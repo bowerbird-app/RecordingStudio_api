@@ -18,7 +18,6 @@ module RecordingStudioApi
                   :documentation_enabled,
                   :documentation_access,
                   :documentation_layout_name,
-                  :api_management_authorization_required,
                   :credential_ttl,
                   :access_token_ttl,
                   :rate_limit_oauth_enabled,
@@ -40,7 +39,7 @@ module RecordingStudioApi
                   :api_request_logging_enabled,
                   :api_request_logging_payload_mode,
                   :api_request_log_allowed_param_keys
-    attr_reader :name, :action_registry, :registered_endpoint_registry, :recordable_registry, :resource_handler_registry, :default_api_version, :api_version_profiles
+    attr_reader :name, :action_registry, :registered_endpoint_registry, :recordable_registry, :resource_handler_registry, :default_api_version, :api_version_profiles, :root_type
 
     def initialize(name, defaults: nil)
       @name = name.to_s.freeze
@@ -93,6 +92,11 @@ module RecordingStudioApi
       api_version_profiles[normalize_api_version(value)]
     end
 
+    def root_type=(value)
+      normalized = value.to_s.strip
+      @root_type = normalized.empty? ? nil : normalized
+    end
+
     def validate!
       action_registry.validate!
       registered_endpoint_registry.validate!
@@ -122,7 +126,7 @@ module RecordingStudioApi
         documentation_enabled: documentation_enabled,
         documentation_access: documentation_access.respond_to?(:call) ? :callable : documentation_access,
         documentation_layout_name: documentation_layout_name,
-        api_management_authorization_required: api_management_authorization_required,
+        root_type: root_type,
         credential_ttl: credential_ttl,
         access_token_ttl: access_token_ttl,
         action_registrations: action_registry.to_h,
@@ -143,7 +147,6 @@ module RecordingStudioApi
 
     def inherit_policy_defaults(defaults)
       policy_attributes = %i[
-        api_management_authorization_required
         credential_ttl access_token_ttl
         rate_limit_oauth_enabled rate_limit_api_enabled rate_limit_api_pre_auth_enabled
         rate_limit_api_failed_auth_enabled

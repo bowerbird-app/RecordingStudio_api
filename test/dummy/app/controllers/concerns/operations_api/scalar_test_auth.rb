@@ -46,9 +46,18 @@ module OperationsApi::ScalarTestAuth
 
   def scalar_test_auth_access_points
     allowed_types = RecordingStudioApi.api_recordable_types(api: scalar_test_auth_api) - ["RecordingStudio::Access"]
-    scalar_test_auth_policy.manageable_recordings(recordable_types: allowed_types).map do |recording|
+    scalar_test_auth_policy.manageable_recordings(recordable_types: allowed_types).filter_map do |recording|
+      next unless scalar_test_auth_recording_matches_api?(recording)
+
       { id: recording.id, label: scalar_test_auth_recording_label(recording) }
     end
+  end
+
+  def scalar_test_auth_recording_matches_api?(recording)
+    root = recording.root_recording_or_self
+    return false if root.nil?
+
+    RecordingStudioApi.configuration.api_for_root_type(root.recordable_type)&.name.to_s == scalar_test_auth_api.to_s
   end
 
   def scalar_test_auth_session_payload(payload)

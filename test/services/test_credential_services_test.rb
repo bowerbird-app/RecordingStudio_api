@@ -30,11 +30,17 @@ class TestCredentialServicesTest < ActiveSupport::TestCase
     assert_equal @root_recording, result.value.fetch(:scope_recording)
   end
 
-  test "issues credentials only for the selected named api" do
-    RecordingStudioApi.configuration.api(:operations)
-    RecordingStudioApi.register_recordable_type_api("Workspace", api: :operations)
+  test "issues an operations credential for an admin root and rejects it on the public api" do
+    configure_dummy_operations_api!
+    _admin_root, admin_root = create_admin_root_recording(name: "Credential admin")
+    grant_or_bootstrap_access!(recording: admin_root, actor: @user, role: :admin)
 
-    result = issue_test_credential(api: :operations)
+    result = RecordingStudioApi::Services::IssueTestCredential.call(
+      actor: @user,
+      access_point_recording: admin_root,
+      role: :edit,
+      name: "Operations test credential"
+    )
 
     assert result.success?, result.error
     assert_equal "operations", result.value.fetch(:api)
@@ -67,7 +73,6 @@ class TestCredentialServicesTest < ActiveSupport::TestCase
 
     assert_no_difference -> { RecordingStudioApi::ApiClient.count } do
       result = RecordingStudioApi::Services::IssueTestCredential.call(
-        api: :public,
         actor: outsider,
         access_point_recording: @root_recording,
         role: :view,
@@ -91,47 +96,24 @@ class TestCredentialServicesTest < ActiveSupport::TestCase
     end
   end
 
-  test "rejects protected API issuance without access to its admin section" do
+  test "a view role on the admin root cannot issue an operations credential" do
     configure_dummy_operations_api!
-    RecordingStudio.enable_capability(:accessible, on: "AdminSection")
-    RecordingStudio.enable_capability(:api_access_point, on: "AdminSection")
-    RecordingStudioApi.register_recordable_type_api("AdminSection", api: :operations)
-
     owner = create_user(email: "test-credential-owner@example.com")
-    delegated_manager = create_user(email: "test-credential-delegated@example.com")
+    viewer = create_user(email: "test-credential-viewer@example.com")
     _admin_root, admin_root_recording = create_admin_root_recording(name: "Test credential admin")
-    with_access_creation_context do
-      access = RecordingStudio::Access.create!(actor: owner, role: :admin)
-      RecordingStudio::Recording.create!(recordable: access, parent_recording: admin_root_recording)
-    end
-    admin_section_recording = RecordingStudio::Recording.create!(
-      recordable: AdminSection.create!(key: "test_credentials", name: "Test credentials"),
-      parent_recording: admin_root_recording
-    )
-    delegated_access = RecordingStudioAccessible.grant_access(
-      recording: admin_section_recording,
-      actor: delegated_manager,
-      role: :admin,
-      manager_actor: owner
-    )
-    assert delegated_access.success?, delegated_access.error
-    RecordingStudioApi::Admin::ApiAuthorization.provision!(
-      api: :operations,
-      root_recording: admin_root_recording,
-      actor: owner
-    )
+    grant_or_bootstrap_access!(recording: admin_root_recording, actor: owner, role: :admin)
+    grant_or_bootstrap_access!(recording: admin_root_recording, actor: viewer, role: :view)
 
     assert_no_difference -> { RecordingStudioApi::ApiClient.count } do
       result = RecordingStudioApi::Services::IssueTestCredential.call(
-        api: :operations,
-        actor: delegated_manager,
-        access_point_recording: admin_section_recording,
+        actor: viewer,
+        access_point_recording: admin_root_recording,
         role: :view,
         name: "Unauthorized operations test credential"
       )
 
       assert result.failure?
-      assert_equal "Not authorized to manage the selected API", result.error
+      assert_equal "Not authorized to manage access", result.error
     end
   end
 
@@ -161,9 +143,17 @@ class TestCredentialServicesTest < ActiveSupport::TestCase
   end
 
   test "does not revoke a credential through another api" do
-    RecordingStudioApi.configuration.api(:operations)
-    RecordingStudioApi.register_recordable_type_api("Workspace", api: :operations)
-    payload = issue_test_credential(api: :operations).value
+    configure_dummy_operations_api!
+    _admin_root, admin_root = create_admin_root_recording(name: "Revoke admin")
+    grant_or_bootstrap_access!(recording: admin_root, actor: @user, role: :admin)
+    issued = RecordingStudioApi::Services::IssueTestCredential.call(
+      actor: @user,
+      access_point_recording: admin_root,
+      role: :edit,
+      name: "Operations revoke credential"
+    )
+    assert issued.success?, issued.error
+    payload = issued.value
 
     result = RecordingStudioApi::Services::RevokeTestCredential.call(
       api: :public,
@@ -178,9 +168,8 @@ class TestCredentialServicesTest < ActiveSupport::TestCase
 
   private
 
-  def issue_test_credential(api: :public, role: :edit)
+  def issue_test_credential(role: :edit)
     RecordingStudioApi::Services::IssueTestCredential.call(
-      api: api,
       actor: @user,
       access_point_recording: @root_recording,
       role: role,

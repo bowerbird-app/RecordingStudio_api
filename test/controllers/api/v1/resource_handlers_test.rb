@@ -143,22 +143,22 @@ class ApiV1ResourceHandlersTest < ActionDispatch::IntegrationTest
     RecordingStudioApi.register_default_resource_actions!(api: :operations)
     RecordingStudioApi.register_default_capability_actions!(api: :operations)
     RecordingStudioApi.register_recordable_type_api(
-      "Workspace",
+      "AdminRoot",
       api: :operations,
       operations: %i[index show]
     )
     RecordingStudioApi.register_recordable_type_api(
-      "Page",
+      "AdminSection",
       api: :operations,
       operations: %i[index show create],
-      serializer: ->(recordable, **) { { title: recordable.title } },
-      output_keys: %i[title],
-      writable_attributes: %i[title]
+      serializer: ->(recordable, **) { { name: recordable.name } },
+      output_keys: %i[name],
+      writable_attributes: %i[name]
     )
-    RecordingStudioApi.register_resource_handler("Page", :index, api: :operations, handler: lambda { |context|
+    RecordingStudioApi.register_resource_handler("AdminSection", :index, api: :operations, handler: lambda { |context|
       { json: { handled: "operations-index", api_key: context.api_key }, status: :ok }
     })
-    RecordingStudioApi.register_resource_handler("Page", :create, api: :operations, handler: lambda { |context|
+    RecordingStudioApi.register_resource_handler("AdminSection", :create, api: :operations, handler: lambda { |context|
       { json: { handled: "operations-create", type: context.recordable_type }, status: :created }
     })
     RecordingStudioApi.register_resource_handler("Page", :show, handler: lambda { |_context|
@@ -170,31 +170,36 @@ class ApiV1ResourceHandlersTest < ActionDispatch::IntegrationTest
     assert JSON.parse(response.body).key?("records")
     assert_nil JSON.parse(response.body)["handled"]
 
-    operations_token = issue_named_api_token(api: :operations, name: "Operations handler token")
+    operations_token, admin_root = issue_api_token_for(
+      access_recording: @access_recording,
+      api: :operations,
+      name: "Operations handler token"
+    )
+    section = create_admin_section_recording(root_recording: admin_root, name: "Handler section")
     operations_headers = { "Authorization" => "Bearer #{operations_token}" }
 
-    get "/recording_studio_api/apis/operations/v1/pages", headers: operations_headers
+    get "/recording_studio_api/apis/operations/v1/admin_sections", headers: operations_headers
     assert_response :success
     assert_equal "operations-index", JSON.parse(response.body).fetch("handled")
     assert_equal "operations", JSON.parse(response.body).fetch("api_key")
 
-    get "/recording_studio_api/apis/operations/v1/pages/#{@page_recording.id}", headers: operations_headers
+    get "/recording_studio_api/apis/operations/v1/admin_sections/#{section.id}", headers: operations_headers
     assert_response :success
-    assert_equal @page_recording.recordable.title, JSON.parse(response.body).fetch("title")
+    assert_equal "Handler section", JSON.parse(response.body).fetch("name")
     assert_nil JSON.parse(response.body)["handled"]
 
     get "/recording_studio_api/api/v1/pages/#{@page_recording.id}", headers: authorization_headers
     assert_response :success
     assert_equal "public-show", JSON.parse(response.body).fetch("handled")
 
-    assert_no_difference("Page.count") do
-      post "/recording_studio_api/apis/operations/v1/pages",
-           params: { parent_id: @folder_recording.id, title: "Operations page" },
+    assert_no_difference("AdminSection.count") do
+      post "/recording_studio_api/apis/operations/v1/admin_sections",
+           params: { parent_id: admin_root.id, name: "Operations section" },
            headers: operations_headers
     end
     assert_response :created
     assert_equal "operations-create", JSON.parse(response.body).fetch("handled")
-    assert_equal "Page", JSON.parse(response.body).fetch("type")
+    assert_equal "AdminSection", JSON.parse(response.body).fetch("type")
   end
 
   test "a registered member handler does not run for a record outside the client's tree" do
@@ -285,25 +290,8 @@ class ApiV1ResourceHandlersTest < ActionDispatch::IntegrationTest
   end
 
   def issue_named_api_token(api:, name:, access_recording: @access_recording)
-    provision_result = RecordingStudioApi::Services::ProvisionApiClient.call(
-      access_point_recording: access_point_recording_for(access_recording),
-      manager_actor: access_manager_for(access_recording),
-      role: access_recording.recordable.role,
-      name: name,
-      api: api
-    )
-    raise provision_result.error unless provision_result.success?
-
-    payload = provision_result.value
-    token_result = RecordingStudioApi::Services::IssueOauthAccessToken.call(
-      grant_type: "client_credentials",
-      client_id: payload.fetch(:credential).oauth_client_id,
-      client_secret: payload.fetch(:token),
-      api: api
-    )
-    raise token_result.error unless token_result.success?
-
-    token_result.value.fetch(:access_token)
+    token, = issue_api_token_for(access_recording: access_recording, api: api, name: name)
+    token
   end
 end
 
