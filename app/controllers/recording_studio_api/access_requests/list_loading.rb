@@ -197,7 +197,6 @@ module RecordingStudioApi
       def requests_chart_link_params
         page_nav_close_param.merge(
           request.query_parameters.slice(
-            "root_type",
             "root_recording_id",
             "recording_id",
             "parent_recording_id",

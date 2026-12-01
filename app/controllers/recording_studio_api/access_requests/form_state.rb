@@ -14,13 +14,11 @@ module RecordingStudioApi
 
       def load_form_state
         @errors = []
-        @root_type = selected_root_recording&.recordable_type
         @root_recording = selected_root_recording
         @access_point_recordings = access_point_candidates_for_request
         @role_options = role_options
         access_point_recording = selected_access_point_recording
         @form_values = {
-          root_type: @root_type,
           root_recording_id: @root_recording&.id,
           access_point_recording_id: api_client_params[:access_point_recording_id].presence || access_point_recording&.id,
           role: api_client_params[:role].presence || "view",
@@ -43,7 +41,7 @@ module RecordingStudioApi
       end
 
       def api_client_params
-        params.fetch(:api_client, params.fetch(:access_request, {})).permit(:root_type, :root_recording_id, :access_point_recording_id, :role, :api_client_name, :expires_at)
+        params.fetch(:api_client, params.fetch(:access_request, {})).permit(:root_recording_id, :access_point_recording_id, :role, :api_client_name, :expires_at)
       end
 
       def selected_api
