@@ -1,5 +1,17 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.26.1
+
+The new and edit key forms are a two-column grid. Fields sit in the first column. No migration.
+
+1. Bump the host gem to `1.26.1`. Gemspec ranges stay the same.
+2. Stop posting `api_client[root_type]` on the new-key form. The current root still chooses the API. A posted `root_type` is ignored.
+3. Rotate and Revoke on the gem edit page sit with the form, on the trailing edge of the first column. A host that replaced `access_requests/edit` keeps its own actions.
+4. Compare [v1.26.0...v1.26.1](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.26.0...v1.26.1).
+
+If you are still on `1.26.0` or older, complete
+[Upgrading to 1.26.0](#upgrading-to-1260) first.
+
 ## Upgrading to 1.26.0
 
 Keys follow the root they were created in. No migration. `api_management_authorization_required` is gone.

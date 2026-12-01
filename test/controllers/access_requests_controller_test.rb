@@ -50,6 +50,8 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Controls what this API key can access and change"
     assert_includes response.body, "Expires"
     assert_select %(input[name="api_client[expires_at]"][placeholder="Never"]), count: 1
+    assert_api_key_form_column
+    assert_select %(input[type="hidden"][name="api_client[root_type]"]), count: 0
     assert_not_includes response.body, "Access role"
     assert_not_includes response.body, "Credential expiry"
     assert_not_includes response.body, "Top-level recording"
@@ -118,7 +120,6 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
   test "submitting the form creates the access hierarchy and shows the client secret" do
     post "/recording_studio_api/api_clients", params: {
       api_client: {
-        root_type: "Workspace",
         access_point_recording_id: @workspace_root_recording.id,
         role: "admin",
         api_client_name: "UI provisioned client",
@@ -165,7 +166,6 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     post "/recording_studio_api/api_clients", params: {
       api_client: {
         api_key: "operations",
-        root_type: "Workspace",
         access_point_recording_id: @workspace_root_recording.id,
         role: "admin",
         api_client_name: "Operations UI client",
@@ -642,7 +642,6 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
   test "create returns validation error for invalid expiry" do
     post "/recording_studio_api/api_clients", params: {
       api_client: {
-        root_type: "Workspace",
         role: "admin",
         api_client_name: "Invalid expiry client",
         expires_at: "not-a-datetime"
@@ -884,8 +883,11 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Access point"
     assert_includes response.body, "Save changes"
     assert_includes response.body, "Create a new secret and api key"
-    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/rotate?close_url=%2F"][data-turbo-method="post"][data-turbo-confirm="Rotate this API key? This will revoke the current key."]), text: "Rotate key"
-    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/revoke?close_url=%2F"][data-turbo-method="post"][data-turbo-confirm="Revoke this API key?"]), text: "Revoke"
+    assert_api_key_form_column
+    assert_select %(div.fp-grid__item a[href="/recording_studio_api/api_clients/#{api_client.id}/rotate?close_url=%2F"][data-turbo-method="post"][data-turbo-confirm="Rotate this API key? This will revoke the current key."]), text: "Rotate key"
+    assert_select %(div.fp-grid__item a[href="/recording_studio_api/api_clients/#{api_client.id}/revoke?close_url=%2F"][data-turbo-method="post"][data-turbo-confirm="Revoke this API key?"]), text: "Revoke"
+    assert_select "header a", text: "Rotate key", count: 0
+    assert_select "header a", text: "Revoke", count: 0
     assert_select %(nav.flat-pack-page-nav a[href="/"][aria-label="Close"]), count: 1
     assert_select %(form[action="/recording_studio_api/api_clients/#{api_client.id}?close_url=%2F"]), count: 1
   end
@@ -932,7 +934,6 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
 
     post "/recording_studio_api/api_clients", params: {
       api_client: {
-        root_type: "Workspace",
         access_point_recording_id: @workspace_root_recording.id,
         role: "admin",
         api_client_name: "Escalated client",
@@ -1256,7 +1257,6 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
   test "create and update reject an expiry that is not a time" do
     post "/recording_studio_api/api_clients", params: {
       api_client: {
-        root_type: "Workspace",
         access_point_recording_id: @workspace_root_recording.id,
         role: "admin",
         api_client_name: "Broken expiry client",
@@ -1499,6 +1499,19 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     )
 
     api_client
+  end
+
+  def assert_api_key_form_column
+    assert_select "form div.grid" do |grids|
+      assert_equal 1, grids.length
+      classes = grids.first["class"].to_s.split
+      assert_includes classes, "grid-cols-1"
+      assert_includes classes, "md:grid-cols-2"
+      assert_select grids.first, "> div.fp-grid__item", count: 1
+      assert_select grids.first, "input[name='api_client[api_client_name]']", count: 1
+      assert_select grids.first, "input[name='api_client[expires_at]']", count: 1
+    end
+    assert_select "input[name='api_client[root_type]']", count: 0
   end
 
   def ensure_api_request_logs_table!
