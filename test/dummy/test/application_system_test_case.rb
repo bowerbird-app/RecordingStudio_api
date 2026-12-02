@@ -11,3 +11,21 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
   Capybara.default_max_wait_time = 5
 end
+
+# Chrome 158 rejects Storage.clearDataForOrigin origin "*". Capybara 3.40 sends that
+# during reset, after the test has finished. Clear cookies and continue.
+module ChromeResetIgnoresWildcardOrigin
+  def reset!
+    super
+  rescue Selenium::WebDriver::Error::InvalidArgumentError => error
+    raise unless error.message.include?("* is not a valid URL")
+
+    begin
+      browser.manage.delete_all_cookies
+    rescue Selenium::WebDriver::Error::WebDriverError
+      nil
+    end
+  end
+end
+
+Capybara::Selenium::Driver::ChromeDriver.prepend(ChromeResetIgnoresWildcardOrigin)
