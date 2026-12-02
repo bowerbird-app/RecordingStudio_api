@@ -107,10 +107,10 @@ GIT
 
 GIT
   remote: https://github.com/bowerbird-app/flatpack.git
-  revision: 2286d0f8c494a67f7a71370d2987cfc435b0c430
-  tag: v0.2.0
+  revision: 6583ceae9db95184341cb84854f44c8d07d3bf25
+  tag: v0.2.20
   specs:
-    flat_pack (0.2.0)
+    flat_pack (0.2.20)
       pagy (~> 9.0)
       rails (>= 7.1, < 9)
       tailwind_merge (>= 1.5.2, < 2)
@@ -119,7 +119,7 @@ GIT
 PATH
   remote: ../..
   specs:
-    recording_studio_api (1.26.2)
+    recording_studio_api (1.26.3)
       flat_pack (>= 0.1.356, < 2.0)
       rails (~> 8.1.0)
       recording_studio (>= 7.7.0, < 8.0)
@@ -594,7 +594,7 @@ CHECKSUMS
   erubi (1.13.1) sha256=a082103b0885dbc5ecf1172fede897f9ebdb745a4b97a5e8dc63953db1ee4ad9
   et-orbi (1.4.2) sha256=bb555dae668419cb24caa2a293a170e58be6d4df1e017c51f5030bdc133cd20c
   ffi (1.17.4-x86_64-linux-gnu) sha256=9d3db14c2eae074b382fa9c083fe95aec6e0a1451da249eab096c34002bc752d
-  flat_pack (0.2.0)
+  flat_pack (0.2.20)
   fugit (1.14.0) sha256=e311a9cc85a54bb67649df45060e721282a1e2c8ebad40e41874a3a7d576f37e
   globalid (1.4.0) sha256=037f12fbf1d9d7a014d501c2d5c77356fd4ddd96d7a7991d6700bba96706f427
   i18n (1.15.2) sha256=00f9eb62412fe593b2a65a97daa75300d37abb8f7202ec748e94b6d46a9dd1b5
@@ -654,7 +654,7 @@ CHECKSUMS
   recording_studio (7.8.0)
   recording_studio_accessible (0.58.0)
   recording_studio_admin (2.19.1)
-  recording_studio_api (1.26.2)
+  recording_studio_api (1.26.3)
   recording_studio_cache (0.8.0)
   recording_studio_icons (0.5.0)
   recording_studio_logs (0.9.0)

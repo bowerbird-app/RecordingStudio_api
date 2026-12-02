@@ -1,5 +1,19 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.26.3
+
+The one-time secret on create and rotate is a read-only text field. No migration. The response stays HTTP 201.
+
+1. Bump the host gem to `1.26.3`. Gemspec ranges stay the same. The `flat_pack` requirement stays `>= 0.1.356`, `< 2.0`.
+2. The HTML create, rotate, and access-point-move responses stay `201 Created` with `Cache-Control: no-store`. Do not add `data-turbo="false"`. Flatpack 0.2.20 shows this `201` body while Turbo is on. A `200` with no redirect still skips the secret.
+3. The secret is still only in that response body. It is not in the URL, the flash, the session, a log, a hook payload, or a `data-` attribute.
+4. The secret field is a read-only `FlatPack::TextInput` with a copy control, in column 1 of a two-column grid. On rotate, the new client id is a second read-only copy field. A host that replaced `access_requests/create` or `access_requests/rotate` keeps its own markup.
+5. Leaving the page clears an input by setting its value to empty and removing the value attribute. Copy reads the input value. A host that replaced `access_requests/_secret_reveal_scrubber` and renders an input must clear `value`. Setting `textContent` leaves the secret in the field, and copy can still read it.
+6. Compare [v1.26.2...v1.26.3](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.26.2...v1.26.3).
+
+If you are still on `1.26.2` or older, complete
+[Upgrading to 1.26.2](#upgrading-to-1262) first.
+
 ## Upgrading to 1.26.2
 
 Rotate and Revoke move to the top-right page actions. No migration. The one-time secret screens stay HTTP 201.

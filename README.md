@@ -8,14 +8,13 @@ Companion pins on current main: Trashable `>= 0.17.0, < 2.0` / `~> 1.3` / `v1.3.
 (query-only), Admin `~> 2.19` / `v2.19.1` (development and dummy only), Moveable `>= 5.0, < 7.0` / `~> 6.1` / `v6.1.0`, Root Switchable
 `~> 0.17` / `v0.17.0`, Cache `~> 0.8` / `v0.8.0` (development/test), Icons `~> 0.5` / `v0.5.0`, Accessible `>= 0.50.0, < 2.0`
 (`~> 0.58`, `tag: v0.58.0`), RecordingStudio `~> 7.8` / `v7.8.0`
-(`>= 7.7.0, < 8.0`), Flatpack `~> 0.2` / `v0.2.0`
-(`tag: v0.2.0`, `>= 0.1.356, < 2.0`),
+(`>= 7.7.0, < 8.0`), Flatpack `~> 0.2` (`>= 0.1.356, < 2.0`; development Gemfile `v0.2.0`, dummy `v0.2.20`),
 Metrics `~> 0.10` / `v0.10.0` (`>= 0.9.0, < 2.0`), Logs `~> 0.9` / `v0.9.0` (`>= 0.8.0, < 2.0`). Recording Studio MCP `v0.17.0`
 allows this gem at `>= 0.11.0, < 0.12`, so it cannot take `0.12.0` or `0.13.0` until
 MCP widens that pin. Recording Studio Oauth `v0.12.2`
 allows `>= 0.5.2, < 0.12`. For Trashable query-only keep/trash helpers in
 `0.7.0`, metrics window fixes in `0.6.16`, and earlier companion pins,
-see [UPGRADING.md](UPGRADING.md).
+see [UPGRADING.md](UPGRADING.md). The dummy Flatpack pin is `v0.2.20` so create and rotate still show the one-time secret while Turbo is on.
 
 ## Current Scope
 
@@ -621,7 +620,7 @@ Each action declares its verb, capability mapping, handler, and serializer so ad
 - `AccessGrant#accessible_recordings` is the owner's live `authorized_recordings`, rooted at the grant anchor. On a user OAuth token, the owner is `authorized_by` (the signed-in person). On a `client_credentials` or API-key token, the owner is still `api_client.owner` or the access actor. Callers pass the recording scope (a list passes its type and filters). Pagination applies the keyset, order, and limit on that relation. A root anchor uses `Recording.within`. A nested anchor does not walk the subtree into an id list before the limit. `authorize!` uses the lower of the grant role and `RecordingStudioAccessible.role_for` on that recording. `role_for` walks the recording and its ancestors. A trashed recording uses that same call, which is how Trashable authorizes restore and purge. `include_trashed: true` puts the trashed recording in scope. It does not move the role check to the parent. If the owner loses access, the token loses it on the next request. A key with no owner sees nothing. Trashed recordings stay out of the default scope. A kept recording under a trashed ancestor stays visible when the owner can still view it. `accessible_recording_ids` returns those ids when a caller asks for the list.
 - `ApiClient` is the API credential principal for audit metadata, while the `RecordingStudio::Access` actor remains the Recording Studio authorization actor
 - each access recording owns at most one active API credential record
-- a raw secret is shown once, in the HTML body of the create or rotate response, and nowhere else. The address bar, flash, and session do not carry it. Opening the key later says the secret is hidden. The response is `201` with `Cache-Control: no-store`, which is what Turbo Drive renders. A `200` with no redirect is not shown.
+- a raw secret is shown once, in the HTML body of the create or rotate response, and nowhere else. The address bar, flash, session, logs, hook payloads, and `data-` attributes do not carry it. The secret is a read-only single-line field with a copy control, in the first column of a two-column grid. On a phone that column is the full width. Leaving the page clears the field value. The copy control reads that value, so a cleared field does not copy the secret. Opening the key later says the secret is hidden. The response is `201` with `Cache-Control: no-store`, which is what Turbo Drive renders. A `200` with no redirect is not shown. Do not add `data-turbo="false"` on that response.
 
 `ApiClient` is an immutable Recording Studio recordable. It is recorded as a child of a `RecordingStudio::Access` recording, while mutable credential and issued-token state lives in `ApiCredential` and `ApiAccessToken` with digest, rotation, revocation, and last-used tracking.
 
@@ -1724,7 +1723,7 @@ with Draft off to load a new pack. See
 | PostgreSQL      | 16      |
 | TailwindCSS     | 4       |
 | RecordingStudio | v7.8.0 (pinned in `test/dummy/Gemfile`) |
-| FlatPack        | v0.2.0 (pinned in `test/dummy/Gemfile`) |
+| FlatPack        | v0.2.20 (pinned in `test/dummy/Gemfile`) |
 | Devise          | latest  |
 
 ## Documentation
