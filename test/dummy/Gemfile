@@ -65,6 +65,8 @@ gem "thruster", require: false
 gem "image_processing", "~> 1.2"
 
 group :development, :test do
+  gem "capybara"
+  gem "selenium-webdriver"
   gem "recording_studio_cache", "~> 0.8", github: "bowerbird-app/RecordingStudio_cache", tag: "v0.8.0"
   gem "simplecov", require: false
 

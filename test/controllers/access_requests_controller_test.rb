@@ -887,12 +887,23 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Save changes"
     assert_includes response.body, "Create a new secret and api key"
     assert_api_key_form_column
-    assert_select %([data-api-key-form-column="1"] a[href="/recording_studio_api/api_clients/#{api_client.id}/rotate?close_url=%2F"][data-turbo-method="post"][data-turbo-confirm="Rotate this API key? This will revoke the current key."]), text: "Rotate key"
-    assert_select %([data-api-key-form-column="1"] a[href="/recording_studio_api/api_clients/#{api_client.id}/revoke?close_url=%2F"][data-turbo-method="post"][data-turbo-confirm="Revoke this API key?"]), text: "Revoke"
-    assert_select "header a", text: "Rotate key", count: 0
-    assert_select "header a", text: "Revoke", count: 0
+    rotate_href = "/recording_studio_api/api_clients/#{api_client.id}/rotate?close_url=%2F"
+    revoke_href = "/recording_studio_api/api_clients/#{api_client.id}/revoke?close_url=%2F"
+    assert_select %(header .fp-button-group-menu__row a[href="#{rotate_href}"][data-turbo-method="post"][data-turbo-confirm="Rotate this API key? This will revoke the current key."]), text: "Rotate key", count: 1
+    assert_select %(header .fp-button-group-menu__panel a[href="#{rotate_href}"][data-turbo-method="post"][data-turbo-confirm="Rotate this API key? This will revoke the current key."]), text: "Rotate key", count: 1
+    assert_select %(header .fp-button-group-menu__row a[href="#{revoke_href}"][data-turbo-method="post"][data-turbo-confirm="Revoke this API key?"]), text: "Revoke", count: 1
+    assert_select %(header .fp-button-group-menu__panel a[href="#{revoke_href}"][data-turbo-method="post"][data-turbo-confirm="Revoke this API key?"]), text: "Revoke", count: 1
+    assert_select %([data-api-key-form-column="1"] a), text: "Rotate key", count: 0
+    assert_select %([data-api-key-form-column="1"] a), text: "Revoke", count: 0
     assert_select %(nav.flat-pack-page-nav a[href="/"][aria-label="Close"]), count: 1
     assert_select %(form[action="/recording_studio_api/api_clients/#{api_client.id}?close_url=%2F"]), count: 1
+
+    api_client.credentials.max_by(&:created_at).revoke!
+    get "/recording_studio_api/api_clients/#{api_client.id}/edit"
+
+    assert_response :success
+    assert_select "header a", text: "Rotate key", count: 0
+    assert_select "header a", text: "Revoke", count: 0
   end
 
   test "show returns not found for unknown API client" do

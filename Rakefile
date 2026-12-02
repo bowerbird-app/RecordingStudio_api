@@ -19,15 +19,15 @@ def run_command!(env, *command)
   raise "Command failed (#{Process.last_status.exitstatus}): #{command.join(' ')}"
 end
 
-# The docs pages render the default layout, which links tailwind.css.
-# Propshaft raises when that build artifact is missing. The file is gitignored.
-def write_dummy_tailwind_placeholder!
-  builds = File.join(DUMMY_APP_ROOT, "app/assets/builds")
-  FileUtils.mkdir_p(builds)
-  path = File.join(builds, "tailwind.css")
-  return if File.exist?(path)
+# The sign-in layout and the docs pages link tailwind.css.
+# Propshaft raises when that build artifact is missing, and an empty file
+# leaves the page unstyled so a real click misses its target. The file is gitignored.
+def ensure_dummy_tailwind_build!
+  path = File.join(DUMMY_APP_ROOT, "app/assets/builds/tailwind.css")
+  return if File.exist?(path) && File.size(path) > 1_000
 
-  File.write(path, "/* Present so docs pages can render before Tailwind is built. */\n")
+  FileUtils.rm_f(path)
+  run_command!({}, "bundle", "exec", "rails", "tailwindcss:build")
 end
 
 def with_dummy_bundle(&block)
@@ -64,9 +64,9 @@ namespace :test do
   task :dummy do
     with_dummy_bundle do
       ENV["COVERAGE_COMMAND_NAME"] = "Dummy"
+      ensure_dummy_tailwind_build!
       run_command!({}, "bin/rails", "db:prepare")
       run_command!({}, "bundle", "exec", "rails", "test", "test")
-      write_dummy_tailwind_placeholder!
       ENV["COVERAGE_COMMAND_NAME"] = "Dummy docs"
       run_command!(
         {},

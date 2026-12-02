@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.26.2] - 2026-12-02
+
+### Changed
+- Rotate and Revoke on the edit API key page sit in the top-right page actions. They leave the form column. Confirmations stay, and both stay hidden once the key is revoked.
+- The one-time secret page after create and rotate stays a `201` HTML response. Turbo Drive 8 renders that body. A `200` with no redirect is refused (`Form responses must redirect to another location`) and the secret never appears.
+
+### Upgrade notes
+- Bump to `1.26.2`. No migration.
+- Keep treating the HTML create and rotate screens as `201`. A client that requires `200` will not see the secret.
+- A host that replaced `access_requests/edit` keeps its own Rotate and Revoke placement.
+- See [UPGRADING.md](UPGRADING.md).
+
 ## [1.26.1] - 2026-12-01
 
 ### Changed
