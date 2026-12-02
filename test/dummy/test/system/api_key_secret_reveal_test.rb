@@ -25,10 +25,12 @@ class ApiKeySecretRevealTest < ApplicationSystemTestCase
     assert_text "Name"
     assert_includes current_url, "close_url="
     assert_includes current_url, "api_keys"
+    assert_return_to_controller_connected
     fill_in "Name", with: "Browser key"
     click_button "Create"
 
     assert_text "Copy secret"
+    assert_selector "a[aria-label='Close']"
     created_secret = find("[data-secret-reveal-target='secret']").text.strip
     assert created_secret.present?
     refute_includes current_url, created_secret
@@ -49,6 +51,7 @@ class ApiKeySecretRevealTest < ApplicationSystemTestCase
     end
 
     assert_text "API key rotated"
+    assert_selector "a[aria-label='Close']"
     rotated_secret = find("[data-secret-reveal-target='secret']").text.strip
     assert rotated_secret.present?
     refute_equal created_secret, rotated_secret
@@ -61,6 +64,19 @@ class ApiKeySecretRevealTest < ApplicationSystemTestCase
   end
 
   private
+
+  def assert_return_to_controller_connected
+    assert_selector "[data-controller~='flat-pack--return-to']"
+    connected = page.evaluate_script(<<~JS)
+      (function() {
+        var el = document.querySelector("[data-controller~='flat-pack--return-to']")
+        var app = window.Stimulus
+        if (!window.Turbo || !app || !el) return false
+        return !!app.getControllerForElementAndIdentifier(el, "flat-pack--return-to")
+      })()
+    JS
+    assert connected, "Flatpack return-to did not connect. Turbo is on, so this path must load that controller."
+  end
 
   def sign_in_through_the_form
     visit new_user_session_path

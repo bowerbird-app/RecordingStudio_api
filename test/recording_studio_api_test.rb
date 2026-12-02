@@ -73,7 +73,6 @@ class RecordingStudioApiTest < Minitest::Test
     %w[Gemfile test/dummy/Gemfile].each do |path|
       contents = File.read(File.join(root, path))
       assert_includes contents, 'gem "recording_studio", "~> 7.8", github: "bowerbird-app/RecordingStudio", tag: "v7.8.0"', path
-      assert_includes contents, 'gem "flat_pack", "~> 0.2", github: "bowerbird-app/flatpack", tag: "v0.2.0"', path
       assert_includes contents, 'gem "recording_studio_accessible", "~> 0.58", github: "bowerbird-app/RecordingStudio_accessible", tag: "v0.58.0"', path
       assert_includes contents, 'gem "recording_studio_trashable", "~> 1.3", github: "bowerbird-app/RecordingStudio_trashable", tag: "v1.3.0"', path
       assert_includes contents, 'gem "recording_studio_root_switchable", "~> 0.17", github: "bowerbird-app/RecordingStudio_root_switchable", tag: "v0.17.0"', path
@@ -85,6 +84,8 @@ class RecordingStudioApiTest < Minitest::Test
       assert_includes contents, 'gem "recording_studio_admin", "~> 2.19", github: "bowerbird-app/RecordingStudio_admin", tag: "v2.19.1"', path
       refute_includes contents, "allow_unauthorized_writes", path
     end
+    assert_includes File.read(File.join(root, "Gemfile")), 'gem "flat_pack", "~> 0.2", github: "bowerbird-app/flatpack", tag: "v0.2.0"'
+    assert_includes File.read(File.join(root, "test/dummy/Gemfile")), 'gem "flat_pack", "~> 0.2", github: "bowerbird-app/flatpack", tag: "v0.2.20"'
     %w[test/dummy/db/schema.rb test/dummy/db/api_logging_schema.rb].each do |path|
       contents = File.read(File.join(root, path))
       refute_includes contents, "recording_studio_api_api_request_day_metric_rollups", path
@@ -181,7 +182,7 @@ class RecordingStudioApiTest < Minitest::Test
     assert_includes readme_source, "preserved in this repository under `docs/gem_template/`"
     assert_includes readme_source, "not packaged gem docs"
     assert_includes readme_source, "| RecordingStudio | v7.8.0 (pinned in `test/dummy/Gemfile`) |"
-    assert_includes readme_source, "| FlatPack        | v0.2.0 (pinned in `test/dummy/Gemfile`) |"
+    assert_includes readme_source, "| FlatPack        | v0.2.20 (pinned in `test/dummy/Gemfile`) |"
   end
 
   def test_dummy_readme_explains_dummy_app_purpose
