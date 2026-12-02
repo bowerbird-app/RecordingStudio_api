@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
-ENV["RAILS_ENV"] = "test"
-require_relative "../test_helper"
-require_relative "../dummy/config/environment"
+unless defined?(Dummy::Application)
+  ENV["RAILS_ENV"] = "test"
+  require_relative "../test_helper"
+  require_relative "../dummy/config/environment"
+end
 require "rails/test_help"
 require_relative "recording_studio_authorized_writes"
 

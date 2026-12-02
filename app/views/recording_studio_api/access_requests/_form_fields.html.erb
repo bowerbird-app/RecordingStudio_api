@@ -5,12 +5,6 @@
         <%= form.hidden_field :root_recording_id, value: form_values.fetch(:root_recording_id) %>
       <% end %>
 
-      <% if local_assigns[:actions].present? %>
-        <%= render FlatPack::Cluster::Component.new(justify: :end) do %>
-          <%= actions %>
-        <% end %>
-      <% end %>
-
       <%= render FlatPack::TextInput::Component.new(
         name: "api_client[api_client_name]",
         value: form_values.fetch(:api_client_name),

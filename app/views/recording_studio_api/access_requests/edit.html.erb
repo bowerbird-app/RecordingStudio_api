@@ -1,22 +1,9 @@
 <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
   <% content_for :title, "Edit API key" %>
   <% flat_pack_page_nav(round: true, style: :default, anchor_href: page_nav_close_url, anchor_tooltip: "Close") %>
-  <% form_actions = nil %>
   <% if @latest_credential&.revoked_at.nil? %>
-    <% register_page_nav "Rotate key", rotate_api_client_path(@api_client, page_nav_close_param), role: :secondary, aria: {label: "Create a new secret and api key"}, data: { turbo_method: :post, turbo_confirm: "Rotate this API key? This will revoke the current key." }, into: :api_key_form %>
-    <% register_page_nav "Revoke", revoke_api_client_path(@api_client, page_nav_close_param), role: :destructive, data: { turbo_method: :post, turbo_confirm: "Revoke this API key?" }, into: :api_key_form %>
-    <% form_actions = capture do %>
-      <%= page_nav_button_group(
-        from: :api_key_form,
-        styles: {
-          primary: { style: :ghost, size: :sm },
-          secondary: { style: :ghost, size: :sm },
-          destructive: { style: :ghost, size: :sm }
-        },
-        variant: :outlined,
-        collapse: :menu
-      ) %>
-    <% end %>
+    <% register_page_nav "Rotate key", rotate_api_client_path(@api_client, page_nav_close_param), role: :secondary, aria: {label: "Create a new secret and api key"}, data: { turbo_method: :post, turbo_confirm: "Rotate this API key? This will revoke the current key." } %>
+    <% register_page_nav "Revoke", revoke_api_client_path(@api_client, page_nav_close_param), role: :destructive, data: { turbo_method: :post, turbo_confirm: "Revoke this API key?" } %>
   <% end %>
 
   <% if @errors.any? %>
@@ -39,7 +26,6 @@
       role_options: @role_options,
       access_point_recordings: @access_point_recordings,
       show_root_hidden: false,
-      submit_text: "Save changes",
-      actions: form_actions %>
+      submit_text: "Save changes" %>
   <% end %>
 </div>

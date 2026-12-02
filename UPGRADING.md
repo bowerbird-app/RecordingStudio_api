@@ -1,5 +1,18 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.26.2
+
+Rotate and Revoke move to the top-right page actions. No migration. The one-time secret screens stay HTTP 201.
+
+1. Bump the host gem to `1.26.2`. Gemspec ranges stay the same.
+2. The HTML create, rotate, and access-point-move responses stay `201 Created`. Do not look for `200`. Turbo Drive 8 (turbo-rails 2.0.23) shows the secret from the `201` body. The same form posted to a `200` with no redirect raises `Form responses must redirect to another location` and leaves the person on the form, so the secret is skipped.
+3. The secret is still only in that response body. It is not in the URL, the flash, the session, or a later page. The response still sends `Cache-Control: no-store`.
+4. On the gem edit page, Rotate and Revoke are page actions in the layout's top-right slot. They still confirm. They stay hidden when the key is already revoked. A host that replaced `access_requests/edit` keeps its own buttons.
+5. Compare [v1.26.1...v1.26.2](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.26.1...v1.26.2).
+
+If you are still on `1.26.1` or older, complete
+[Upgrading to 1.26.1](#upgrading-to-1261) first.
+
 ## Upgrading to 1.26.1
 
 The new and edit key forms are a two-column grid. Fields sit in the first column. No migration.
