@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.26.3] - 2026-12-02
+
+### Changed
+- The one-time secret on create and rotate is a read-only text field with a copy control. It sits in the first column of a two-column grid. The column is full width below the `md` breakpoint.
+- Rotate shows the new client id in a second read-only copy field. The secret field's label is "New client secret".
+- Leaving the page clears an input by emptying its value and removing the value attribute. Copy reads that value, so the old secret is not copied after the page is left.
+
+### Upgrade notes
+- Bump to `1.26.3`. No migration. The `flat_pack` floor stays `>= 0.1.356`.
+- Create and rotate stay `201` with `Cache-Control: no-store`. Do not add `data-turbo="false"`.
+- A host that replaced `_secret_reveal_scrubber` and renders an input must clear the input value. `textContent` does not change an input.
+- See [UPGRADING.md](UPGRADING.md).
+
 ## [1.26.2] - 2026-12-02
 
 ### Changed

@@ -4,25 +4,36 @@
   <% content_for :title, "API key rotated" %>
   <% content_for :subtitle, "The previous credential was revoked and a new client secret was issued." %>
 
-  <div class="space-y-6">
-    <div class="space-y-3">
-      <%= render FlatPack::SectionTitle::Component.new(
-        title: "New client secret",
-        subtitle: "This secret is only shown once. Update any integrations that still use the revoked key."
-      ) %>
-      <pre class="overflow-x-auto rounded-md border border-(--surface-border-color) bg-(--surface-background-color) p-4 text-sm text-(--surface-content-color)" data-secret-reveal-target="secret"><%= @payload.fetch(:token) %></pre>
-    </div>
+  <%= render FlatPack::Grid::Component.new(cols: 2, gap: :md, align: :start) do |grid| %>
+    <% grid.with_item do %>
+      <%= render FlatPack::Stack::Component.new(gap: :lg) do %>
+        <%= render FlatPack::TextInput::Component.new(
+          name: "client_secret",
+          id: "client-secret",
+          label: "New client secret",
+          help_text: "This secret is only shown once. Update any integrations that still use the revoked key.",
+          value: @payload.fetch(:token),
+          quick_copy: true,
+          autocomplete: "off",
+          spellcheck: "false",
+          data: { secret_reveal_target: "secret" }
+        ) %>
 
-    <%= render "recording_studio_api/access_requests/secret_reveal_scrubber" %>
+        <%= render FlatPack::TextInput::Component.new(
+          name: "client_id",
+          id: "client-id",
+          label: "New API key",
+          help_text: "This is the public client identifier for the replacement credential.",
+          value: @payload.fetch(:credential).oauth_client_id,
+          quick_copy: true,
+          autocomplete: "off",
+          spellcheck: "false"
+        ) %>
+      <% end %>
+    <% end %>
+  <% end %>
 
-    <div class="space-y-3">
-      <%= render FlatPack::SectionTitle::Component.new(
-        title: "New API key",
-        subtitle: "This is the public client identifier for the replacement credential."
-      ) %>
-      <pre class="overflow-x-auto rounded-md border border-(--surface-border-color) bg-(--surface-background-color) p-4 text-sm text-(--surface-content-color)"><%= @payload.fetch(:credential).oauth_client_id %></pre>
-    </div>
-  </div>
+  <%= render "recording_studio_api/access_requests/secret_reveal_scrubber" %>
 
   <div class="flex flex-wrap gap-3">
     <% finish_param = page_nav_close_url == main_app.root_path ? { close_url: "/api/screens/api_keys" } : page_nav_close_param %>

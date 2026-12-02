@@ -701,8 +701,11 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_secret_reveal_scrubber_present
     assert_includes response.body, "API key rotated"
     assert_includes response.body, "New client secret"
+    assert_includes response.body, "This secret is only shown once. Update any integrations that still use the revoked key."
     assert_includes response.body, "New API key"
     assert_includes response.body, "Finish"
+    assert_select %(input[readonly][name="client_id"][id="client-id"]), count: 1
+    assert_select %(input[name="client_id"][data-secret-reveal-target]), count: 0
 
     api_client.reload
     new_credential = api_client.credentials.max_by(&:created_at)
@@ -1029,7 +1032,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     }
 
     assert_response :created
-    assert_select %(pre[data-secret-reveal-target="secret"]), count: 1
+    assert_secret_reveal_scrubber_present
     refute_includes RecordingStudioAccessible.access_grants_for(actor: api_client).pluck(:id), old_access.id
     refute RecordingStudio::Recording.unscoped.exists?(old_access.id)
     assert_predicate credential.reload.revoked_at, :present?
@@ -1454,9 +1457,27 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
   end
 
   def assert_secret_reveal_scrubber_present
-    assert_select %(pre[data-secret-reveal-target="secret"]), count: 1
+    assert_select %(input[readonly][autocomplete="off"][spellcheck="false"][data-secret-reveal-target="secret"][data-flat-pack--text-input-target="input"]), count: 1
+    assert_select %(pre[data-secret-reveal-target="secret"]), count: 0
+    assert_select "pre", count: 0
+    assert_select %(button[data-flat-pack--clipboard-target="button"]), minimum: 1
+
+    secret = css_select(%(input[data-secret-reveal-target="secret"])).first["value"]
+    assert secret.present?
+    css_select("*").each do |node|
+      node.attributes.each do |name, attribute|
+        next unless name.start_with?("data-")
+
+        assert_not_includes attribute.value.to_s, secret
+      end
+    end
+
     assert_includes response.body, "pagehide"
+    assert_includes response.body, "pageshow"
     assert_includes response.body, "turbo:before-cache"
+    assert_includes response.body, 'tagName === "INPUT"'
+    assert_includes response.body, "textContent"
+    assert_includes response.body, 'removeAttribute("value")'
     assert_includes response.body, "Secret hidden after leaving this page."
   end
 
