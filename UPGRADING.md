@@ -1,5 +1,17 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.26.4
+
+The edit-role refusal sentence no longer mentions grants or roles. No migration.
+
+1. Bump the host gem to `1.26.4`. Gemspec ranges stay the same.
+2. When an action needs `:edit` (or `"edit"`), the message is `You only have view access, so you can't change this.` REST and MCP both return it. Do not look for `This action needs a grant with the edit role or higher.`
+3. Other required roles, including `:admin`, still use `This action needs a grant with the <role> role or higher.`
+4. Compare [v1.26.3...v1.26.4](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.26.3...v1.26.4).
+
+If you are still on `1.26.3` or older, complete
+[Upgrading to 1.26.3](#upgrading-to-1263) first.
+
 ## Upgrading to 1.26.3
 
 The one-time secret on create and rotate is a read-only text field. No migration. The response stays HTTP 201.

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.26.4] - 2026-12-04
+
+### Changed
+- A view-only token that tries an edit action now gets `You only have view access, so you can't change this.` instead of `This action needs a grant with the edit role or higher.` REST and MCP both use this string. Admin and other required roles keep the previous sentence.
+
+### Upgrade notes
+- Bump to `1.26.4`. No migration.
+- Hosts or clients that match the old edit refusal text must update.
+- See [UPGRADING.md](UPGRADING.md).
+
 ## [1.26.3] - 2026-12-02
 
 ### Changed
