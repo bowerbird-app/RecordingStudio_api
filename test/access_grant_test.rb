@@ -20,6 +20,15 @@ class AccessGrantTest < ActiveSupport::TestCase
     Current.actor = nil if defined?(Current)
   end
 
+  test "edit refusal copy is for viewers, not grant jargon" do
+    assert_equal "You only have view access, so you can't change this.",
+                 RecordingStudioApi::AuthorizationError.for_required_role(:edit)
+    assert_equal "You only have view access, so you can't change this.",
+                 RecordingStudioApi::AuthorizationError.for_required_role("edit")
+    assert_equal "This action needs a grant with the admin role or higher.",
+                 RecordingStudioApi::AuthorizationError.for_required_role(:admin)
+  end
+
   test "view grant authorizes view and not edit" do
     root_recording, access_recording = create_access_recording_for(user: @user, role: :view)
     page_recording = create_page_recording(root_recording: root_recording)
