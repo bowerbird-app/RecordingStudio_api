@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.26.5] - 2026-12-07
+
+### Changed
+- Not-found copy no longer says "API scope". `HandlerGuard::MISSING` is `We couldn't find that item, or you don't have access to it.` The parent variant is `We couldn't find that parent, or you don't have access to it.` A scoped lookup still appends the type/id hint after that sentence. Related-item misses use `We couldn't find that related item, or you don't have access to it.`
+- A required role other than edit now uses `You need #{role} access to do this.` (admin example: `You need admin access to do this.`). The edit sentence is unchanged: `You only have view access, so you can't change this.`
+
+### Upgrade notes
+- Bump to `1.26.5`. No migration. Status codes, error codes, and method names are unchanged.
+- Hosts or clients that match the old not-found or generic role-refusal text must update.
+- See [UPGRADING.md](UPGRADING.md).
+
 ## [1.26.4] - 2026-12-04
 
 ### Changed

@@ -17,6 +17,11 @@ class HandlerGuardTest < ActiveSupport::TestCase
     Current.actor = nil if defined?(Current)
   end
 
+  test "missing copy names the item, not API scope" do
+    assert_equal "We couldn't find that item, or you don't have access to it.",
+                 RecordingStudioApi::HandlerGuard::MISSING
+  end
+
   test "flat index and create return a nil recording" do
     grant, page = open_grant(:view)
     foreign = foreign_page

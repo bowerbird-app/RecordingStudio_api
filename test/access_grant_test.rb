@@ -25,7 +25,7 @@ class AccessGrantTest < ActiveSupport::TestCase
                  RecordingStudioApi::AuthorizationError.for_required_role(:edit)
     assert_equal "You only have view access, so you can't change this.",
                  RecordingStudioApi::AuthorizationError.for_required_role("edit")
-    assert_equal "This action needs a grant with the admin role or higher.",
+    assert_equal "You need admin access to do this.",
                  RecordingStudioApi::AuthorizationError.for_required_role(:admin)
   end
 

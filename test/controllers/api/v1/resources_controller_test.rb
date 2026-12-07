@@ -786,7 +786,7 @@ class ApiV1ResourcesControllerTest < ActionDispatch::IntegrationTest
 
     get "/recording_studio_api/api/v1/workspaces/#{@root_recording.id}/folders/#{other_parent.id}", headers: authorization_headers
     assert_response :not_found
-    assert_equal "Relationship resource was not found in this API scope", JSON.parse(response.body).dig("error", "message")
+    assert_equal "We couldn't find that related item, or you don't have access to it.", JSON.parse(response.body).dig("error", "message")
 
     post "/recording_studio_api/api/v1/workspaces/#{@root_recording.id}/folders", params: {
       type: "folders", name: "Blocked type"
@@ -1205,7 +1205,7 @@ class ApiV1ResourcesControllerTest < ActionDispatch::IntegrationTest
     }, headers: authorization_headers
 
     assert_response :not_found
-    assert_equal "Parent resource was not found in this API scope", JSON.parse(response.body).dig("error", "message")
+    assert_equal "We couldn't find that parent, or you don't have access to it.", JSON.parse(response.body).dig("error", "message")
   end
 
   test "rejects show when recording type does not match requested resource" do

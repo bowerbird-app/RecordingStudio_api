@@ -75,8 +75,10 @@ class ScopedRecordingTest < ActiveSupport::TestCase
     end
 
     assert_equal api_scope_missing_message("Page"), error.message
+    assert_equal "We couldn't find that item, or you don't have access to it. This id may belong to a different recording than the one this operation acts on. Pass the id of a Page.",
+                 error.message
     refute_match(/Folder|Page recording/, error.message)
-    assert_includes error.message, "Pass the id of a Page"
+    assert_includes error.message, "Pass the id of a Page."
   end
 
   private

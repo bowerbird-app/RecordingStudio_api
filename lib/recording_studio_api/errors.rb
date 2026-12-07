@@ -26,7 +26,7 @@ module RecordingStudioApi
     def self.for_required_role(role)
       return "You only have view access, so you can't change this." if role.to_s == "edit"
 
-      "This action needs a grant with the #{role} role or higher."
+      "You need #{role} access to do this."
     end
   end
 

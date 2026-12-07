@@ -168,7 +168,7 @@ module RecordingStudioApi
           end
 
           parent_recording = scoped_recordings.find_by(id: parent_id)
-          raise RecordingStudioApi::NotFoundError, "Parent resource was not found in this API scope" if parent_recording.nil?
+          raise RecordingStudioApi::NotFoundError, "We couldn't find that parent, or you don't have access to it." if parent_recording.nil?
 
           parent_recording
         end
@@ -189,7 +189,7 @@ module RecordingStudioApi
           return if parent_candidate_id(candidate).blank?
 
           parent = parent_inside_scope(candidate)
-          raise RecordingStudioApi::NotFoundError, "Parent resource was not found in this API scope" if parent.nil?
+          raise RecordingStudioApi::NotFoundError, "We couldn't find that parent, or you don't have access to it." if parent.nil?
 
           parent
         end
