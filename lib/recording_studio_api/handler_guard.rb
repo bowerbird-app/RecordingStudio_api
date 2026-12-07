@@ -4,7 +4,7 @@ module RecordingStudioApi
   # Scope and authorize a recording before a caller runs the handler.
   class HandlerGuard
     Result = Data.define(:recording, :parent_recording)
-    MISSING = "Resource was not found in this API scope"
+    MISSING = "We couldn't find that item, or you don't have access to it."
     SCOPED_RESOURCE_ACTIONS = %i[show update destroy].freeze
 
     class << self

@@ -1,5 +1,20 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.26.5
+
+Not-found and generic role-refusal sentences use plain words. No migration. Status codes, error codes, and method names are unchanged.
+
+1. Bump the host gem to `1.26.5`. Gemspec ranges stay the same.
+2. `HandlerGuard::MISSING` is `We couldn't find that item, or you don't have access to it.` Do not look for `Resource was not found in this API scope`.
+3. A missing parent is `We couldn't find that parent, or you don't have access to it.`
+4. A missing related item is `We couldn't find that related item, or you don't have access to it.`
+5. A scoped lookup that still appends the type/id hint reads `We couldn't find that item, or you don't have access to it. This id may belong to a different recording than the one this operation acts on. Pass the id of a #{expected_name}.` (`MISSING` already ends with a period; the hint is a second sentence.)
+6. A required role other than edit is `You need #{role} access to do this.` Admin example: `You need admin access to do this.` Do not look for `This action needs a grant with the #{role} role or higher.` The edit sentence stays `You only have view access, so you can't change this.`
+7. Compare [v1.26.4...v1.26.5](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.26.4...v1.26.5).
+
+If you are still on `1.26.4` or older, complete
+[Upgrading to 1.26.4](#upgrading-to-1264) first.
+
 ## Upgrading to 1.26.4
 
 The edit-role refusal sentence no longer mentions grants or roles. No migration.

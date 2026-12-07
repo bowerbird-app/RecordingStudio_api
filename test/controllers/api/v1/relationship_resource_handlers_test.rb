@@ -183,7 +183,7 @@ class ApiV1RelationshipResourceHandlersTest < ActionDispatch::IntegrationTest
     get "/recording_studio_api/apis/operations/v1/workspaces/#{workspace_root.id}/folders",
         headers: operations_headers
     assert_response :not_found
-    assert_equal "Parent resource was not found in this API scope", JSON.parse(response.body).dig("error", "message")
+    assert_equal "We couldn't find that parent, or you don't have access to it.", JSON.parse(response.body).dig("error", "message")
 
     get "/recording_studio_api/apis/operations/v1/workspaces/#{workspace_root.id}/folders/#{folder_recording.id}",
         headers: operations_headers
@@ -207,7 +207,7 @@ class ApiV1RelationshipResourceHandlersTest < ActionDispatch::IntegrationTest
     get "/recording_studio_api/apis/operations/v1/workspaces/#{workspace_root.id}/pages",
         headers: operations_headers
     assert_response :not_found
-    assert_equal "Parent resource was not found in this API scope", JSON.parse(response.body).dig("error", "message")
+    assert_equal "We couldn't find that parent, or you don't have access to it.", JSON.parse(response.body).dig("error", "message")
   end
 
   private

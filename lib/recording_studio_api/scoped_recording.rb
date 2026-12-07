@@ -15,7 +15,7 @@ module RecordingStudioApi
 
     def self.missing_message(expected_type, api:)
       expected_name = public_recordable_name(expected_type, api: api)
-      "#{HandlerGuard::MISSING}. This id may belong to a different recording than the one this operation acts on. Pass the id of a #{expected_name}."
+      "#{HandlerGuard::MISSING} This id may belong to a different recording than the one this operation acts on. Pass the id of a #{expected_name}."
     end
 
     def self.unexpected_id_message(expected_type, api:)

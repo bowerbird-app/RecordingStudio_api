@@ -40,7 +40,7 @@ class ApiV1RegisteredHandlerScopeTest < ActionDispatch::IntegrationTest
 
     get "/recording_studio_api/api/v1/workspaces/#{@foreign_root.id}/folders/#{@foreign_folder.id}", headers: headers
     assert_response :not_found
-    assert_equal "Parent resource was not found in this API scope", JSON.parse(response.body).dig("error", "message")
+    assert_equal "We couldn't find that parent, or you don't have access to it.", JSON.parse(response.body).dig("error", "message")
 
     get "/recording_studio_api/api/v1/scoped-pages/#{@foreign_page.id}", headers: headers
     assert_response :not_found

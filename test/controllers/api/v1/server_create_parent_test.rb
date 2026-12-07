@@ -31,7 +31,7 @@ class ApiV1ServerCreateParentTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :not_found
-    assert_equal "Parent resource was not found in this API scope", JSON.parse(response.body).dig("error", "message")
+    assert_equal "We couldn't find that parent, or you don't have access to it.", JSON.parse(response.body).dig("error", "message")
   end
 
   test "built-in create with a server parent succeeds without parent_id inside the api scope" do
@@ -70,7 +70,7 @@ class ApiV1ServerCreateParentTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :not_found
-    assert_equal "Parent resource was not found in this API scope", JSON.parse(response.body).dig("error", "message")
+    assert_equal "We couldn't find that parent, or you don't have access to it.", JSON.parse(response.body).dig("error", "message")
   end
 
   test "server parent create replays an idempotency key and rejects a different body" do

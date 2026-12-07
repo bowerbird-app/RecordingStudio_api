@@ -54,7 +54,7 @@ class AccessibleScopeRequestsTest < ActionDispatch::IntegrationTest
          headers: authorization_headers
 
     assert_response :not_found
-    assert_equal "Parent resource was not found in this API scope", JSON.parse(response.body).dig("error", "message")
+    assert_equal "We couldn't find that parent, or you don't have access to it.", JSON.parse(response.body).dig("error", "message")
     assert_nil Folder.find_by(name: "Blocked child")
 
     post "/recording_studio_api/api/v1/folders",
@@ -62,7 +62,7 @@ class AccessibleScopeRequestsTest < ActionDispatch::IntegrationTest
          headers: authorization_headers
 
     assert_response :not_found
-    assert_equal "Parent resource was not found in this API scope", JSON.parse(response.body).dig("error", "message")
+    assert_equal "We couldn't find that parent, or you don't have access to it.", JSON.parse(response.body).dig("error", "message")
   end
 
   test "a second root stays hidden from the folder grant" do

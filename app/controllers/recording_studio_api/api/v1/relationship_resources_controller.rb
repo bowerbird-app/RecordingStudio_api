@@ -125,7 +125,7 @@ module RecordingStudioApi
             id: params[:parent_id],
             recordable_type: resolve_recordable_type!,
             include_trashed: include_trashed,
-            missing: "Parent resource was not found in this API scope",
+            missing: "We couldn't find that parent, or you don't have access to it.",
             type_mismatch: "Parent resource type does not match #{resolve_recordable_type!}"
           )
         end
@@ -162,7 +162,7 @@ module RecordingStudioApi
             id: params[:relationship_id],
             recordable_type: relationship.child_type,
             include_trashed: include_trashed,
-            missing: "Relationship resource was not found in this API scope"
+            missing: "We couldn't find that related item, or you don't have access to it."
           )
           return child if child.parent_recording_id == parent_recording.id
 
@@ -195,7 +195,7 @@ module RecordingStudioApi
           relationship_context.authorized_targets([child], parent_recording, relationship_name, relationship)
           child
         rescue RecordingStudioApi::AuthorizationError
-          raise RecordingStudioApi::NotFoundError, "Relationship resource was not found in this API scope"
+          raise RecordingStudioApi::NotFoundError, "We couldn't find that related item, or you don't have access to it."
         end
 
         def assert_nested_operation!(operation, role:, include_trashed: false)

@@ -244,12 +244,12 @@ class ListTotalCountTest < ActionDispatch::IntegrationTest
 
     get nested_folders_path, headers: headers
     assert_response :not_found
-    assert_equal "Parent resource was not found in this API scope", JSON.parse(response.body).dig("error", "message")
+    assert_equal "We couldn't find that parent, or you don't have access to it.", JSON.parse(response.body).dig("error", "message")
 
     get nested_folders_path, params: { count: "true" }, headers: headers
     assert_response :not_found
     assert_equal(
-      { "error" => { "code" => "not_found", "message" => "Parent resource was not found in this API scope" } },
+      { "error" => { "code" => "not_found", "message" => "We couldn't find that parent, or you don't have access to it." } },
       JSON.parse(response.body)
     )
   end
