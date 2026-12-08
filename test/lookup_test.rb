@@ -526,6 +526,87 @@ class LookupTest < Minitest::Test
     end
   end
 
+  def test_declared_action_response_schema_replaces_the_record_schema
+    records = {
+      type: "object",
+      properties: {
+        records: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              type: { type: "string" }
+            }
+          }
+        }
+      }
+    }
+    register_page(capability_actions: %i[list_items keep_record])
+    RecordingStudioApi.register_capability_action(
+      :list_items,
+      capability: :imageable,
+      handler: PublishHandler,
+      openapi: {
+        description: "Listed rows.",
+        responses: {
+          "200" => {
+            description: "Rows.",
+            content: {
+              "application/json" => { schema: records }
+            }
+          },
+          "422" => { description: "Invalid list." }
+        }
+      }
+    )
+    RecordingStudioApi.register_capability_action(
+      :keep_record,
+      capability: :imageable,
+      handler: PublishHandler
+    )
+    RecordingStudioApi.register_endpoint(
+      :list_rows,
+      http_verb: :get,
+      path: "list-rows",
+      handler: PingHandler,
+      openapi: {
+        responses: {
+          "200" => {
+            description: "Rows.",
+            content: {
+              "application/json" => { schema: records }
+            }
+          }
+        }
+      }
+    )
+
+    with_page_catalog do
+      catalog = RecordingStudioApi::Services::DocumentationCatalog.call
+      document = RecordingStudioApi::Services::OpenapiDocument.call
+      listed = catalog_action(catalog, "list_items")
+      listed_responses = listed.fetch(:openapi).fetch(:responses)
+      kept = catalog_action_schema(catalog, "keep_record")
+      openapi_listed = openapi_action_schema(document, "list_items")
+
+      assert_equal records, success_schema(listed_responses)
+      refute success_schema(listed_responses)[:properties].key?(:root_id)
+      refute success_schema(listed_responses)[:properties].key?(:title)
+      assert_equal "Rows.", response_entry(listed_responses, "200")[:description]
+      assert_equal "Invalid list.", response_entry(listed_responses, "422")[:description]
+      assert_equal "Listed rows.", listed.fetch(:description)
+      assert kept[:properties].key?(:id)
+      assert kept[:properties].key?(:title)
+      refute kept[:properties].key?(:records)
+      assert_equal %w[id type], openapi_listed.dig("properties", "records", "items", "properties").keys.sort
+      refute openapi_listed["properties"].key?("root_id")
+      refute openapi_listed["properties"].key?("title")
+      assert_equal records, catalog_endpoint_schema(catalog, "list_rows")
+      refute openapi_endpoint_schema(document, "/recording_studio_api/api/v1/list-rows")["properties"].key?("root_id")
+    end
+  end
+
   def test_returns_record_requires_recordable_type_on_an_endpoint
     error = assert_raises(RecordingStudioApi::ConfigurationError) do
       RecordingStudioApi.register_endpoint(
@@ -631,10 +712,13 @@ class LookupTest < Minitest::Test
     singleton.send(:define_method, :api_recordable_types, original)
   end
 
-  def catalog_action_schema(catalog)
+  def catalog_action(catalog, action_name)
     section = catalog.fetch(:resources).find { |resource| resource.fetch(:resource) == "pages" }
-    endpoint = section.fetch(:endpoints).find { |entry| entry.fetch(:path).end_with?("/actions/set_image") }
-    success_schema(endpoint.fetch(:openapi).fetch(:responses))
+    section.fetch(:endpoints).find { |entry| entry.fetch(:path).end_with?("/actions/#{action_name}") }
+  end
+
+  def catalog_action_schema(catalog, action_name = "set_image")
+    success_schema(catalog_action(catalog, action_name).fetch(:openapi).fetch(:responses))
   end
 
   def catalog_endpoint_schema(catalog, name)
@@ -643,15 +727,19 @@ class LookupTest < Minitest::Test
   end
 
   def success_schema(responses)
-    status = responses.keys.find { |key| key.to_s == "200" }
-    response = responses.fetch(status)
+    response = response_entry(responses, "200")
     content = response[:content] || response["content"]
     json = content[:"application/json"] || content["application/json"]
     json[:schema] || json["schema"]
   end
 
-  def openapi_action_schema(document)
-    openapi_endpoint_schema(document, "/recording_studio_api/api/v1/pages/{id}/actions/set_image", "post")
+  def response_entry(responses, status)
+    key = responses.keys.find { |candidate| candidate.to_s == status }
+    responses.fetch(key)
+  end
+
+  def openapi_action_schema(document, action_name = "set_image")
+    openapi_endpoint_schema(document, "/recording_studio_api/api/v1/pages/{id}/actions/#{action_name}", "post")
   end
 
   def openapi_endpoint_schema(document, path, verb = "get")

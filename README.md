@@ -698,7 +698,7 @@ RecordingStudioApi.lookup(api: :public, endpoint: :ping)
 
 Pass `returns: :record` on `register_capability_action` or `register_endpoint` when the handler returns that recordable's record. Lookup, the documentation catalog, and the OpenAPI 200 response then use `DocumentationCatalog.recording_schema` for the API you pass. Pass `recordable_type:` to `lookup` for an action so the schema includes that type's fields. Without a type, that lookup stays `{ type: "object" }`.
 
-Omit `returns:` and lookup stays `{ type: "object" }`. A named endpoint stays `{ type: "object" }` in the catalog and in OpenAPI until it opts in. A capability action already uses the record schema in the catalog and in OpenAPI when it does not set a 200 schema, and it still does when `returns:` is omitted. A 200 schema inside `openapi:` replaces the record schema in all three places when `returns: :record` is set. The JSON body does not change.
+Omit `returns:` and lookup stays `{ type: "object" }`. A named endpoint stays `{ type: "object" }` in the catalog and in OpenAPI until it opts in. A capability action uses the record schema in the catalog and in OpenAPI when it does not set a 200 schema. A 200 schema inside `openapi:` is copied into the catalog and OpenAPI as written. Record fields are not merged into it. Lookup uses that declared schema. The JSON body does not change.
 
 An endpoint that passes `returns: :record` must also pass `recordable_type:`. Any other `returns:` value raises `ConfigurationError` at registration.
 
@@ -1518,7 +1518,7 @@ RecordingStudioApi.register_capability_action(
 )
 ```
 
-Pass `returns: :record` when the action returns the record. `lookup` then uses that type's record schema. Pass `recordable_type:` on the lookup. When `returns: :record` is set, a 200 schema in `openapi:` or `openapi_for:` replaces the record schema in lookup, the catalog, and OpenAPI. Without `returns:`, lookup stays `{ type: "object" }`.
+Pass `returns: :record` when the action returns the record. `lookup` then uses that type's record schema. Pass `recordable_type:` on the lookup. A 200 schema in `openapi:` or `openapi_for:` replaces the default record schema in the catalog and in OpenAPI. Lookup uses that declared schema. Without `returns:` and without a 200 schema, lookup stays `{ type: "object" }`.
 
 ### Named endpoints that are not a recordable
 

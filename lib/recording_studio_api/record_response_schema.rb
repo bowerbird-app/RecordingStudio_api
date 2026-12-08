@@ -52,6 +52,6 @@ module RecordingStudioApi
 
       responses["200"] || responses[:"200"] || responses[:ok]
     end
-    private_class_method :explicit_schema, :bare_object, :json_media, :success_response
+    private_class_method :bare_object, :json_media, :success_response
   end
 end

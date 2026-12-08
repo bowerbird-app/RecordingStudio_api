@@ -605,10 +605,12 @@ module RecordingStudioApi
       end
 
       def apply_record_response(openapi, action, action_openapi, recordable_type)
-        return openapi unless returns_record?(action)
+        declared = RecordResponseSchema.explicit_schema(action_openapi)
+        return openapi unless declared || returns_record?(action)
 
+        schema = declared || record_response_schema(action_openapi, recordable_type)
         responses = openapi[:responses] || openapi["responses"]
-        openapi.merge(responses: assign_success_schema(responses, record_response_schema(action_openapi, recordable_type)))
+        openapi.merge(responses: assign_success_schema(responses, schema))
       end
 
       def returns_record?(registration)
