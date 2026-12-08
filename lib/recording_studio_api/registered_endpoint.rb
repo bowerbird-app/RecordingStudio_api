@@ -16,7 +16,7 @@ module RecordingStudioApi
 
     RECORDING_ID_TOKENS = %w[:id :recording_id].freeze
 
-    attr_reader :name, :http_verb, :path, :handler, :serializer, :openapi, :input_contract, :ui, :recordable_type, :include_trashed, :owns_scoping, :required_role, :scopes_recording, :trashed_semantics, :sensitive, :returns
+    attr_reader :name, :http_verb, :path, :handler, :serializer, :openapi, :input_contract, :ui, :recordable_type, :include_trashed, :owns_scoping, :required_role, :scopes_recording, :trashed_semantics, :sensitive, :returns, :target
 
     def initialize(name:, http_verb:, path:, handler:, serializer: nil, openapi: nil, input_contract: nil, ui: nil, recordable_type: nil, include_trashed: false, owns_scoping: false, required_role: nil, **options)
       @name = name.to_s
@@ -36,6 +36,7 @@ module RecordingStudioApi
       @sensitive = SensitiveFlag.boolean!(options.delete(:sensitive) { false }, name: name)
       scope_id = options.delete(:scope_id)
       @trashed_semantics = HandlerScope.trashed_semantics(options.delete(:trashed_semantics), name: @name)
+      @target = HandlerScope.target_mode(options.delete(:target), name: @name)
       raise ArgumentError, "unknown keywords: #{options.keys.join(', ')}" if options.any?
 
       @scope_id = scope_id.nil? ? nil : HandlerScope.flag(scope_id, name: :scope_id)
@@ -44,6 +45,10 @@ module RecordingStudioApi
 
     def owns_scoping?
       owns_scoping
+    end
+
+    def public_published_target?
+      target == HandlerScope::PUBLIC_PUBLISHED_TARGET
     end
 
     def scopes_recording?
@@ -135,6 +140,13 @@ module RecordingStudioApi
 
     def validate_handler_scope!
       resolve_recording_scope!
+      HandlerScope.assert_public_target!(
+        name: name,
+        target: target,
+        owns_scoping: owns_scoping,
+        include_trashed: include_trashed,
+        scopes_recording: scopes_recording?
+      )
       HandlerScope.assert_trashed_semantics!(
         name: name,
         trashed_semantics: trashed_semantics,

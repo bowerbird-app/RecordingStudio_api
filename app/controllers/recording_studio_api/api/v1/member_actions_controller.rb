@@ -91,15 +91,15 @@ module RecordingStudioApi
         end
 
         def member_handler_context(action, recordable_type, registration)
-          member_action_context(action, recordable_type, registration: registration) do |recording|
-            handler_action_context(action, recordable_type, recording: recording)
+          member_action_context(action, recordable_type, registration: registration) do |recording, public_target|
+            handler_action_context(action, recordable_type, recording: recording, public_target: public_target)
           end
         end
 
         def capability_action_context(action)
           recordable_type = resolve_recordable_type!
-          member_action_context(action, recordable_type, registration: nil) do |recording|
-            action_context(action, recording: recording, ignored_keys: ROUTE_PARAM_KEYS)
+          member_action_context(action, recordable_type, registration: nil) do |recording, public_target|
+            action_context(action, recording: recording, ignored_keys: ROUTE_PARAM_KEYS, public_target: public_target)
           end
         end
 
@@ -112,11 +112,12 @@ module RecordingStudioApi
             action: action,
             id: params[:id],
             registration: registration,
-            before_authorize: ->(recording) { assert_member_action_enabled!(action, recording, recordable_type) }
-          ) do |recording|
+            before_authorize: ->(recording) { assert_member_action_enabled!(action, recording, recordable_type) },
+            api: current_api_key
+          ) do |recording, public_target|
             # owns_scoping yields nil before lookup. A write still authorizes the grant.
             assert_member_action_enabled!(action, recording, recordable_type) if recording.nil?
-            context = yield(recording)
+            context = yield(recording, public_target)
           end
           context
         end
@@ -125,7 +126,7 @@ module RecordingStudioApi
           assert_action_enabled!(action, recording&.recordable_type || recordable_type)
         end
 
-        def handler_action_context(action, recordable_type, recording:)
+        def handler_action_context(action, recordable_type, recording:, public_target: false)
           RecordingStudioApi::ActionContext.new(
             recording: recording,
             api_client: current_api_client,
@@ -136,11 +137,12 @@ module RecordingStudioApi
             params: action_params(action, ignored_keys: ROUTE_PARAM_KEYS),
             id: params[:id],
             recordable_type: recordable_type,
-            idempotency_key: idempotency_key_header
+            idempotency_key: idempotency_key_header,
+            public_target: public_target == true
           )
         end
 
-        def action_context(action, recording:, ignored_keys: [])
+        def action_context(action, recording:, ignored_keys: [], public_target: false)
           RecordingStudioApi::ActionContext.new(
             recording: recording,
             api_client: current_api_client,
@@ -150,7 +152,8 @@ module RecordingStudioApi
             root_recording: current_root_recording,
             params: action_params(action, ignored_keys: ignored_keys),
             id: params[:id],
-            idempotency_key: idempotency_key_header
+            idempotency_key: idempotency_key_header,
+            public_target: public_target == true
           )
         end
 

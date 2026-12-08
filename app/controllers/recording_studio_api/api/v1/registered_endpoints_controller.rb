@@ -17,12 +17,13 @@ module RecordingStudioApi
         def invoke
           match = resolve_match!
           endpoint = match.endpoint
-          recording = RecordingStudioApi::HandlerGuard.endpoint!(
+          guarded = RecordingStudioApi::HandlerGuard.endpoint!(
             access_grant: current_access_grant,
             endpoint: endpoint,
-            id: endpoint.recording_id_from(match.captures)
-          ).recording
-          context = endpoint_context(endpoint, match.captures, recording)
+            id: endpoint.recording_id_from(match.captures),
+            api: current_api_key
+          )
+          context = endpoint_context(endpoint, match.captures, guarded.recording, public_target: guarded.public_target?)
           result = run_authorized_handler { endpoint.handler.call(context) }
           return if performed?
 
@@ -44,7 +45,7 @@ module RecordingStudioApi
           )
         end
 
-        def endpoint_context(endpoint, captures, recording)
+        def endpoint_context(endpoint, captures, recording, public_target: false)
           RecordingStudioApi::RegisteredEndpointContext.new(
             api_client: current_api_client,
             credential: current_api_credential,
@@ -52,7 +53,8 @@ module RecordingStudioApi
             access_grant: current_access_grant,
             root_recording: current_root_recording,
             params: endpoint_params(endpoint, captures),
-            recording: recording
+            recording: recording,
+            public_target: public_target == true
           )
         end
 

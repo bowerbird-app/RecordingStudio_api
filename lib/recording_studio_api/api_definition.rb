@@ -5,6 +5,7 @@ require_relative "registered_endpoint_registry"
 require_relative "api_version_profile"
 require_relative "recordable_registry"
 require_relative "resource_handler_registry"
+require_relative "public_target_checks"
 
 module RecordingStudioApi
   class ApiDefinition
@@ -39,7 +40,7 @@ module RecordingStudioApi
                   :api_request_logging_enabled,
                   :api_request_logging_payload_mode,
                   :api_request_log_allowed_param_keys
-    attr_reader :name, :action_registry, :registered_endpoint_registry, :recordable_registry, :resource_handler_registry, :default_api_version, :api_version_profiles, :root_type
+    attr_reader :name, :action_registry, :registered_endpoint_registry, :recordable_registry, :resource_handler_registry, :public_target_checks, :default_api_version, :api_version_profiles, :root_type
 
     def initialize(name, defaults: nil)
       @name = name.to_s.freeze
@@ -60,6 +61,7 @@ module RecordingStudioApi
       @registered_endpoint_registry = RegisteredEndpointRegistry.new
       @recordable_registry = RecordableRegistry.new
       @resource_handler_registry = ResourceHandlerRegistry.new
+      @public_target_checks = PublicTargetChecks.new
     end
 
     def api_versions

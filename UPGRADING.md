@@ -1,5 +1,38 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.28.0
+
+A caller can run an opted-in action on a published recording in another root. No migration. Registrations that omit `target:` stay scoped to the caller's root.
+
+1. Bump the host gem to `1.28.0`. Gemspec ranges stay the same.
+2. Leave existing actions alone. `target:` defaults to nil.
+3. The gem that owns the recordable registers the published check for each API that should allow the cross-root read. Press kits pass `PublishedKits.readable?`. A press center passes its own check. A missing check is a 404.
+
+   ```ruby
+   RecordingStudioApi.register_public_target_check(
+     "PressKit",
+     api: :public,
+     check: ->(recording) { PublishedKits.readable?(recording) }
+   )
+
+   RecordingStudioApi.register_capability_action(
+     :contact,
+     capability: :contactable,
+     required_role: :edit,
+     target: :public_published,
+     handler: PressCenter::Contact
+   )
+   ```
+
+4. Do not pass `owns_scoping: true` or `include_trashed: true` with `target: :public_published`. Registration raises `ConfigurationError`. An endpoint must already scope a recording.
+5. Authorize the action's role against the caller's workspace. The guard does this when the target is outside that workspace. Do not authorize against the target.
+6. Handlers may create the caller's own records under `context.root_recording`. `context.public_target?` is true for a cross-root target. That recording is read-only. `update!` and `destroy!` raise, and the row is unchanged. Do not write the target.
+7. Read `target` from the Documentation Catalog and `x-target` from OpenAPI. MCP should call `HandlerGuard.capability!`, `HandlerGuard.endpoint!`, or `HandlerGuard.resolve_target!`. The check API comes from the access grant. Pass `api:` only when it is that same API. A different value raises `ArgumentError`. Do not reimplement the lookup.
+8. Compare [v1.27.0...v1.28.0](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.27.0...v1.28.0).
+
+If you are still on `1.27.0` or older, complete
+[Upgrading to 1.27.0](#upgrading-to-1270) first.
+
 ## Upgrading to 1.27.0
 
 Actions and named endpoints can document a record response. No migration. Response bodies stay the same.

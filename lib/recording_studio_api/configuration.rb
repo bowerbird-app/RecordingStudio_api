@@ -10,6 +10,7 @@ require_relative "api_version_profile"
 require_relative "recordable_registry"
 require_relative "resource_handler_registry"
 require_relative "api_definition"
+require_relative "public_target_checks"
 
 module RecordingStudioApi
   class Configuration
@@ -73,7 +74,7 @@ module RecordingStudioApi
     include RootTypeBinding
     include BillingCodeList
 
-    attr_reader :hooks, :action_registry, :registered_endpoint_registry, :recordable_registry, :resource_handler_registry, :default_api_version, :api_version_profiles, :capability_action_roles, :layout, :layout_name
+    attr_reader :hooks, :action_registry, :registered_endpoint_registry, :recordable_registry, :resource_handler_registry, :public_target_checks, :default_api_version, :api_version_profiles, :capability_action_roles, :layout, :layout_name
 
     # rubocop:disable-next Metrics/AbcSize
     def initialize
@@ -154,6 +155,7 @@ module RecordingStudioApi
       @registered_endpoint_registry = RegisteredEndpointRegistry.new
       @recordable_registry = RecordableRegistry.new
       @resource_handler_registry = ResourceHandlerRegistry.new
+      @public_target_checks = PublicTargetChecks.new
       @apis = {}
     end
 
