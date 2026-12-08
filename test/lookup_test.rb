@@ -422,6 +422,231 @@ class LookupTest < Minitest::Test
     refute_includes catalog[:required], "hijacked"
   end
 
+  def test_omitted_returns_keeps_a_bare_object_output_schema
+    register_page
+    RecordingStudioApi.register_capability_action(
+      :set_image,
+      capability: :imageable,
+      handler: PublishHandler
+    )
+    RecordingStudioApi.register_endpoint(
+      :plain_ping,
+      http_verb: :get,
+      path: "plain-ping",
+      handler: PingHandler
+    )
+
+    action = RecordingStudioApi.lookup(recordable_type: "Page", action: :set_image)
+    endpoint = RecordingStudioApi.lookup(endpoint: :plain_ping)
+
+    assert_equal({ type: "object" }, action.output_schema)
+    assert_equal({ type: "object" }, endpoint.output_schema)
+    assert_nil action.output_schema[:properties]
+  end
+
+  def test_returns_record_uses_that_apis_record_schema
+    register_page(capability_actions: %i[set_image])
+    RecordingStudioApi.configuration.api(:operations)
+    RecordingStudioApi.register_recordable_type_api(
+      "Page",
+      api: :operations,
+      serializer: Serializer,
+      output_keys: %i[name],
+      capability_actions: %i[set_image]
+    )
+    register_record_action
+    register_record_action(api: :operations)
+    register_record_endpoint
+    register_record_endpoint(api: :operations)
+
+    public_action = RecordingStudioApi.lookup(api: :public, recordable_type: "Page", action: :set_image)
+    operations_action = RecordingStudioApi.lookup(api: :operations, recordable_type: "Page", action: :set_image)
+    public_endpoint = RecordingStudioApi.lookup(api: :public, endpoint: :current_page)
+    operations_endpoint = RecordingStudioApi.lookup(api: :operations, endpoint: :current_page)
+
+    assert public_action.output_schema[:properties].key?(:title)
+    refute public_action.output_schema[:properties].key?(:name)
+    assert_equal %w[id type root_id created_at updated_at], public_action.output_schema[:required]
+    assert operations_action.output_schema[:properties].key?(:name)
+    refute operations_action.output_schema[:properties].key?(:title)
+    assert_equal public_action.output_schema, public_endpoint.output_schema
+    assert_equal operations_action.output_schema, operations_endpoint.output_schema
+    assert_equal({ type: "object" }, RecordingStudioApi.lookup(action: :set_image).output_schema)
+  end
+
+  def test_openapi_response_schema_wins_over_returns_record
+    published = { type: "object", properties: { published: { type: "boolean" } } }
+    register_page(capability_actions: %i[set_image])
+    register_record_action(openapi: published_openapi(published))
+    register_record_endpoint(openapi: published_openapi(published))
+
+    assert_equal published, RecordingStudioApi.lookup(recordable_type: "Page", action: :set_image).output_schema
+    assert_equal published, RecordingStudioApi.lookup(endpoint: :current_page).output_schema
+
+    with_page_catalog do
+      catalog = RecordingStudioApi::Services::DocumentationCatalog.call
+      document = RecordingStudioApi::Services::OpenapiDocument.call
+
+      assert_equal published, catalog_action_schema(catalog)
+      assert_equal published, catalog_endpoint_schema(catalog, "current_page")
+      assert_equal({ "type" => "object", "properties" => { "published" => { "type" => "boolean" } } }, openapi_action_schema(document))
+      assert_equal openapi_action_schema(document), openapi_endpoint_schema(document, "/recording_studio_api/api/v1/current-page")
+    end
+  end
+
+  def test_returns_record_agrees_across_lookup_catalog_and_openapi
+    register_page(capability_actions: %i[set_image])
+    register_record_action
+    register_record_endpoint
+    RecordingStudioApi.register_endpoint(
+      :plain_ping,
+      http_verb: :get,
+      path: "plain-ping",
+      handler: PingHandler
+    )
+
+    with_page_catalog do
+      looked_up = RecordingStudioApi.lookup(recordable_type: "Page", action: :set_image)
+      endpoint = RecordingStudioApi.lookup(endpoint: :current_page)
+      catalog = RecordingStudioApi::Services::DocumentationCatalog.call
+      document = RecordingStudioApi::Services::OpenapiDocument.call
+      action_doc = openapi_action_schema(document)
+      endpoint_doc = openapi_endpoint_schema(document, "/recording_studio_api/api/v1/current-page")
+
+      assert_equal looked_up.output_schema, endpoint.output_schema
+      assert_equal looked_up.output_schema, catalog_action_schema(catalog)
+      assert_equal looked_up.output_schema, catalog_endpoint_schema(catalog, "current_page")
+      assert looked_up.output_schema[:properties].key?(:title)
+      assert_equal({ type: "object" }, catalog_endpoint_schema(catalog, "plain_ping"))
+      assert_equal "object", action_doc["type"]
+      assert action_doc["properties"].key?("title")
+      assert_equal %w[id type root_id created_at updated_at], action_doc["required"]
+      assert_equal action_doc, endpoint_doc
+      refute openapi_endpoint_schema(document, "/recording_studio_api/api/v1/plain-ping")["properties"]
+    end
+  end
+
+  def test_declared_action_response_schema_replaces_the_record_schema
+    records = {
+      type: "object",
+      properties: {
+        records: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              type: { type: "string" }
+            }
+          }
+        }
+      }
+    }
+    register_page(capability_actions: %i[list_items keep_record])
+    RecordingStudioApi.register_capability_action(
+      :list_items,
+      capability: :imageable,
+      handler: PublishHandler,
+      openapi: {
+        description: "Listed rows.",
+        responses: {
+          "200" => {
+            description: "Rows.",
+            content: {
+              "application/json" => { schema: records }
+            }
+          },
+          "422" => { description: "Invalid list." }
+        }
+      }
+    )
+    RecordingStudioApi.register_capability_action(
+      :keep_record,
+      capability: :imageable,
+      handler: PublishHandler
+    )
+    RecordingStudioApi.register_endpoint(
+      :list_rows,
+      http_verb: :get,
+      path: "list-rows",
+      handler: PingHandler,
+      openapi: {
+        responses: {
+          "200" => {
+            description: "Rows.",
+            content: {
+              "application/json" => { schema: records }
+            }
+          }
+        }
+      }
+    )
+
+    with_page_catalog do
+      catalog = RecordingStudioApi::Services::DocumentationCatalog.call
+      document = RecordingStudioApi::Services::OpenapiDocument.call
+      listed = catalog_action(catalog, "list_items")
+      listed_responses = listed.fetch(:openapi).fetch(:responses)
+      kept = catalog_action_schema(catalog, "keep_record")
+      openapi_listed = openapi_action_schema(document, "list_items")
+
+      assert_equal records, success_schema(listed_responses)
+      refute success_schema(listed_responses)[:properties].key?(:root_id)
+      refute success_schema(listed_responses)[:properties].key?(:title)
+      assert_equal "Rows.", response_entry(listed_responses, "200")[:description]
+      assert_equal "Invalid list.", response_entry(listed_responses, "422")[:description]
+      assert_equal "Listed rows.", listed.fetch(:description)
+      assert kept[:properties].key?(:id)
+      assert kept[:properties].key?(:title)
+      refute kept[:properties].key?(:records)
+      assert_equal %w[id type], openapi_listed.dig("properties", "records", "items", "properties").keys.sort
+      refute openapi_listed["properties"].key?("root_id")
+      refute openapi_listed["properties"].key?("title")
+      assert_equal records, catalog_endpoint_schema(catalog, "list_rows")
+      refute openapi_endpoint_schema(document, "/recording_studio_api/api/v1/list-rows")["properties"].key?("root_id")
+    end
+  end
+
+  def test_returns_record_requires_recordable_type_on_an_endpoint
+    error = assert_raises(RecordingStudioApi::ConfigurationError) do
+      RecordingStudioApi.register_endpoint(
+        :current_page,
+        http_verb: :get,
+        path: "current-page",
+        handler: PingHandler,
+        returns: :record
+      )
+    end
+
+    assert_includes error.message, "recordable_type"
+    assert_nil RecordingStudioApi.registered_endpoint(:current_page)
+  end
+
+  def test_invalid_returns_value_raises
+    action_error = assert_raises(RecordingStudioApi::ConfigurationError) do
+      RecordingStudioApi.register_capability_action(
+        :set_image,
+        capability: :imageable,
+        handler: PublishHandler,
+        returns: :workspace
+      )
+    end
+    endpoint_error = assert_raises(RecordingStudioApi::ConfigurationError) do
+      RecordingStudioApi.register_endpoint(
+        :current_page,
+        http_verb: :get,
+        path: "current-page",
+        handler: PingHandler,
+        returns: :workspace
+      )
+    end
+
+    assert_includes action_error.message, "returns must be :record"
+    assert_includes endpoint_error.message, "returns must be :record"
+    assert_nil RecordingStudioApi.capability_action(:set_image)
+    assert_nil RecordingStudioApi.registered_endpoint(:current_page)
+  end
+
   def test_lookup_returns_nil_for_unknown_targets
     register_page(operations: %i[index show])
 
@@ -439,5 +664,85 @@ class LookupTest < Minitest::Test
       output_keys: %i[title],
       **
     )
+  end
+
+  def register_record_action(**)
+    RecordingStudioApi.register_capability_action(
+      :set_image,
+      capability: :imageable,
+      handler: PublishHandler,
+      returns: :record,
+      **
+    )
+  end
+
+  def register_record_endpoint(**)
+    RecordingStudioApi.register_endpoint(
+      :current_page,
+      http_verb: :get,
+      path: "current-page",
+      recordable_type: "Page",
+      handler: PingHandler,
+      returns: :record,
+      **
+    )
+  end
+
+  def published_openapi(schema)
+    {
+      responses: {
+        "200" => {
+          description: "Flag.",
+          content: {
+            "application/json" => { schema: schema }
+          }
+        }
+      }
+    }
+  end
+
+  def with_page_catalog(&block)
+    singleton = RecordingStudioApi.singleton_class
+    original = RecordingStudioApi.method(:api_recordable_types)
+    singleton.send(:define_method, :api_recordable_types) { |*| ["Page"] }
+    RecordingStudio.stub(:capability_enabled?, ->(capability, **) { capability.to_sym == :imageable }) do
+      block.call
+    end
+  ensure
+    singleton.send(:define_method, :api_recordable_types, original)
+  end
+
+  def catalog_action(catalog, action_name)
+    section = catalog.fetch(:resources).find { |resource| resource.fetch(:resource) == "pages" }
+    section.fetch(:endpoints).find { |entry| entry.fetch(:path).end_with?("/actions/#{action_name}") }
+  end
+
+  def catalog_action_schema(catalog, action_name = "set_image")
+    success_schema(catalog_action(catalog, action_name).fetch(:openapi).fetch(:responses))
+  end
+
+  def catalog_endpoint_schema(catalog, name)
+    endpoint = catalog.fetch(:endpoints).find { |entry| entry.fetch(:action_name) == name }
+    success_schema(endpoint.fetch(:openapi).fetch(:responses))
+  end
+
+  def success_schema(responses)
+    response = response_entry(responses, "200")
+    content = response[:content] || response["content"]
+    json = content[:"application/json"] || content["application/json"]
+    json[:schema] || json["schema"]
+  end
+
+  def response_entry(responses, status)
+    key = responses.keys.find { |candidate| candidate.to_s == status }
+    responses.fetch(key)
+  end
+
+  def openapi_action_schema(document, action_name = "set_image")
+    openapi_endpoint_schema(document, "/recording_studio_api/api/v1/pages/{id}/actions/#{action_name}", "post")
+  end
+
+  def openapi_endpoint_schema(document, path, verb = "get")
+    document.fetch(:paths).fetch(path).fetch(verb).fetch(:responses).fetch("200").fetch("content").fetch("application/json").fetch("schema")
   end
 end

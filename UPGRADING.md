@@ -1,5 +1,20 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.27.0
+
+Actions and named endpoints can document a record response. No migration. Response bodies stay the same.
+
+1. Bump the host gem to `1.27.0`. Gemspec ranges stay the same.
+2. Pass `returns: :record` on `register_capability_action` when the handler returns the record and `lookup` should use that type's record schema. Pass `recordable_type:` to `RecordingStudioApi.lookup` for that action.
+3. Pass `returns: :record` and `recordable_type:` on `register_endpoint` when the endpoint returns that type's record. Lookup, the documentation catalog, and the OpenAPI 200 response use the record schema.
+4. Leave `returns:` unset to keep today's lookup schema, `{ type: "object" }`, when no 200 schema is declared. Capability-action catalog and OpenAPI entries that already use the record schema still do.
+5. A declared 200 schema on a capability action is the catalog and OpenAPI schema exactly. Record fields are not merged into it, with or without `returns: :record`. Description, other status codes, parameters, and tags still merge.
+6. Any other `returns:` value raises `ConfigurationError`. An endpoint that opts in without `recordable_type:` raises `ConfigurationError`.
+7. Compare [v1.26.5...v1.27.0](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.26.5...v1.27.0).
+
+If you are still on `1.26.5` or older, complete
+[Upgrading to 1.26.5](#upgrading-to-1265) first.
+
 ## Upgrading to 1.26.5
 
 Not-found and generic role-refusal sentences use plain words. No migration. Status codes, error codes, and method names are unchanged.

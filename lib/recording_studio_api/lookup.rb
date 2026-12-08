@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "record_response_schema"
+
 module RecordingStudioApi
   class Lookup
     Result = Data.define(:handler, :input_contract, :output_schema, :sensitive, :apis)
@@ -171,27 +173,33 @@ module RecordingStudioApi
     end
 
     def action_output_schema(action)
-      documented_schema(action.openapi) || { type: "object" }
+      RecordResponseSchema.schema(
+        openapi: action_openapi_for_schema(action),
+        returns: registration_returns(action),
+        recordable_type: @recordable_type,
+        api: @api
+      )
     end
 
     def endpoint_output_schema(endpoint)
-      documented_schema(endpoint.openapi) || { type: "object" }
+      RecordResponseSchema.schema(
+        openapi: endpoint.openapi,
+        returns: endpoint.returns,
+        recordable_type: endpoint.recordable_type,
+        api: @api
+      )
     end
 
-    def documented_schema(openapi)
-      return unless openapi.is_a?(Hash)
+    def action_openapi_for_schema(action)
+      return action.openapi unless registration_returns(action) == RecordResponseSchema::RECORD
+      return action.openapi unless @recordable_type.present? && action.respond_to?(:openapi_for)
 
-      responses = openapi[:responses]
-      return unless responses.is_a?(Hash)
+      resolved = action.openapi_for(type: @recordable_type)
+      resolved.is_a?(Hash) ? resolved : action.openapi
+    end
 
-      response = responses["200"] || responses[:"200"] || responses[:ok]
-      return unless response.is_a?(Hash)
-
-      content = response[:content]
-      return unless content.is_a?(Hash)
-
-      json = content[:"application/json"] || content["application/json"]
-      json.is_a?(Hash) ? json[:schema] || json["schema"] : nil
+    def registration_returns(action)
+      action.respond_to?(:returns) ? action.returns : nil
     end
   end
 

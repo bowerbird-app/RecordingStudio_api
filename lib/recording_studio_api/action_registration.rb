@@ -5,6 +5,7 @@ require "rubygems/version"
 
 require_relative "action_input_contract"
 require_relative "handler_scope"
+require_relative "record_response_schema"
 require_relative "ui_widget_id"
 
 module RecordingStudioApi
@@ -12,10 +13,11 @@ module RecordingStudioApi
     ALLOWED_HTTP_VERBS = %i[get post patch put delete].freeze
     ALLOWED_SCOPES = %i[collection resource member].freeze
 
-    attr_reader :name, :capability, :version, :version_notes, :deprecation, :http_verb, :handler, :serializer, :scope, :openapi, :input_contract, :required_role, :ui, :include_trashed, :owns_scoping, :trashed_semantics, :creates, :parent, :sensitive
+    attr_reader :name, :capability, :version, :version_notes, :deprecation, :http_verb, :handler, :serializer, :scope, :openapi, :input_contract, :required_role, :ui, :include_trashed, :owns_scoping, :trashed_semantics, :creates, :parent, :sensitive, :returns
 
     def initialize(name:, capability:, http_verb:, handler:, version: nil, version_notes: nil, deprecation: nil, serializer: nil, scope: :member, openapi: nil, input_contract: nil, required_role: nil, **options)
       @name = name.to_s
+      @returns = RecordResponseSchema.coerce(options.delete(:returns), name: @name)
       @capability = capability&.to_sym
       @version = normalize_version(version)
       @version_notes = normalize_version_notes(version_notes)

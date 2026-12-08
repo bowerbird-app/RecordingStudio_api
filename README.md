@@ -28,6 +28,7 @@ see [UPGRADING.md](UPGRADING.md). The dummy Flatpack pin is `v0.2.20` so create 
 - `register_endpoint` for named JSON endpoints that are not a recordable collection
 - optional `ui:` widget id on those registrations, on a resource operation in `operations:`, plus `ui_for` / `actions_for_ui` lookups
 - optional `sensitive:` on type operations, capability actions, and named endpoints, plus `lookup` for the registered handler, input contract, and output schema
+- optional `returns: :record` on a capability action or named endpoint, so lookup, the documentation catalog, and the OpenAPI 200 response use that type's record schema
 - site-wide API usage metrics on the operations API via Recording Studio Metrics
 - preserved template reference material in `docs/gem_template/`
 - shared fixed-window rate limits through `RecordingStudioApi::RateLimit`
@@ -691,9 +692,15 @@ RecordingStudioApi.register_endpoint(
 
 ```ruby
 RecordingStudioApi.lookup(api: :public, recordable_type: "Page", operation: :destroy)
-RecordingStudioApi.lookup(api: :public, action: :publish)
+RecordingStudioApi.lookup(api: :public, recordable_type: "Page", action: :publish)
 RecordingStudioApi.lookup(api: :public, endpoint: :ping)
 ```
+
+Pass `returns: :record` on `register_capability_action` or `register_endpoint` when the handler returns that recordable's record. Lookup, the documentation catalog, and the OpenAPI 200 response then use `DocumentationCatalog.recording_schema` for the API you pass. Pass `recordable_type:` to `lookup` for an action so the schema includes that type's fields. Without a type, that lookup stays `{ type: "object" }`.
+
+Omit `returns:` and lookup stays `{ type: "object" }`. A named endpoint stays `{ type: "object" }` in the catalog and in OpenAPI until it opts in. A capability action uses the record schema in the catalog and in OpenAPI when it does not set a 200 schema. A 200 schema inside `openapi:` is copied into the catalog and OpenAPI as written. Record fields are not merged into it. Lookup uses that declared schema. The JSON body does not change.
+
+An endpoint that passes `returns: :record` must also pass `recordable_type:`. Any other `returns:` value raises `ConfigurationError` at registration.
 
 Member actions require `:edit` by default. A host can override an action's role without replacing its handler:
 
@@ -1511,6 +1518,8 @@ RecordingStudioApi.register_capability_action(
 )
 ```
 
+Pass `returns: :record` when the action returns the record. `lookup` then uses that type's record schema. Pass `recordable_type:` on the lookup. A 200 schema in `openapi:` or `openapi_for:` replaces the default record schema in the catalog and in OpenAPI. Lookup uses that declared schema. Without `returns:` and without a 200 schema, lookup stays `{ type: "object" }`.
+
 ### Named endpoints that are not a recordable
 
 Use `register_endpoint` when the host needs a JSON path that is not a tree collection. Do not invent a fake recordable or a one-off API controller.
@@ -1587,6 +1596,8 @@ Dispatch matches **path and HTTP verb**. Register `GET users` and `POST users` (
 Handlers receive `RecordingStudioApi::RegisteredEndpointContext`. That object has the client, credential, access recording, access grant, root, params, and `recording`.
 
 A path that captures `:id` or `:recording_id` must pass `recordable_type:`. Registration raises when that type is missing. This gem loads the capture from the token's scope, checks the type, and calls `access_grant.authorize!` before the handler runs. `:recording_id` is scoped the same way as `:id`. GET defaults to `:view`. Every other verb defaults to `:edit`. Pass `required_role:` to override that default, so a POST search can require `:view`. A foreign or wrong-type id is 404 and the handler does not run.
+
+Pass `returns: :record` with `recordable_type:` when the endpoint returns that type's record. Lookup, the documentation catalog, and the OpenAPI 200 response use the record schema for that API. Registration raises `ConfigurationError` when `recordable_type` is missing, and when `returns:` is any value other than `:record`. A 200 schema in `openapi:` replaces the record schema. Without `returns:`, those three stay `{ type: "object" }` unless `openapi:` sets a 200 schema.
 
 Pass `scope_id: false` when the capture is not a recording, such as `people/:id`. `recording` stays nil and the handler owns that id. A non-GET with `scope_id: false` must pass `required_role:`. Registration raises when it is missing.
 

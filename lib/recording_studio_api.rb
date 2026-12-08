@@ -170,7 +170,7 @@ module RecordingStudioApi
       Integration.oauth_error_status(error)
     end
 
-    def register_endpoint(name, api: :public, http_verb:, path:, handler:, serializer: nil, openapi: nil, input_contract: nil, ui: nil, trashed_semantics: nil, sensitive: nil, **)
+    def register_endpoint(name, api: :public, http_verb:, path:, handler:, serializer: nil, openapi: nil, input_contract: nil, ui: nil, trashed_semantics: nil, sensitive: nil, returns: nil, **)
       registry = configuration.api(api).registered_endpoint_registry
       Metrics::Endpoints.expand(
         name:,
@@ -183,6 +183,7 @@ module RecordingStudioApi
         ui:,
         trashed_semantics:,
         sensitive: SensitiveFlag.coerce(sensitive, api: api),
+        returns: returns,
         **
       ).map do |registration|
         registry.register(registration.fetch(:name), **registration.except(:name))
@@ -232,7 +233,7 @@ module RecordingStudioApi
       configuration.fetch_api(api).resource_handler_registry.registration(recordable_type, action)
     end
 
-    def register_capability_action(name, capability:, version: nil, version_notes: nil, deprecation: nil, http_verb: :post, handler:, serializer: nil, scope: :member, openapi: nil, input_contract: nil, required_role: nil, ui: nil, include_trashed: false, owns_scoping: false, trashed_semantics: nil, api: :public, sensitive: nil, parent: nil, **)
+    def register_capability_action(name, capability:, version: nil, version_notes: nil, deprecation: nil, http_verb: :post, handler:, serializer: nil, scope: :member, openapi: nil, input_contract: nil, required_role: nil, ui: nil, include_trashed: false, owns_scoping: false, trashed_semantics: nil, api: :public, sensitive: nil, parent: nil, returns: nil, **)
       configuration.api(api).action_registry.register(
         name,
         capability: capability,
@@ -251,6 +252,7 @@ module RecordingStudioApi
         owns_scoping: owns_scoping,
         trashed_semantics: trashed_semantics,
         sensitive: SensitiveFlag.coerce(sensitive, api: api), parent: parent,
+        returns: returns,
         **
       )
     end
