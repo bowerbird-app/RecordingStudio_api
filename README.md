@@ -1079,8 +1079,10 @@ for creates. A resource handler for the same type and action does not carry
 flag is not applied. Leave the resource handler unset when `target:` should
 apply.
 `HandlerGuard.resolve_target!` is the lookup `capability!` and `endpoint!`
-call. MCP uses those methods and passes `api:`. The catalog field is `target`.
-The OpenAPI field is `x-target`. Details and the registration example are in
+call. The check API is the access grant's API. An `api:` argument has to
+match that grant. A different value raises `ArgumentError`. The catalog
+field is `target`. The OpenAPI field is `x-target`. Details and the
+registration example are in
 [docs/public-published-target.md](docs/public-published-target.md).
 
 ```ruby
@@ -1088,8 +1090,7 @@ RecordingStudioApi::HandlerGuard.resolve_target!(
   access_grant:,
   id:,
   recordable_type:,
-  target: :public_published,
-  api: :public
+  target: :public_published
 )
 ```
 

@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `target: :public_published` on `register_capability_action` and on a recording-scoped `register_endpoint`. A caller can run that action against a kept recording in another root when the type's gem registered a check for that API. The default is unchanged.
-- `RecordingStudioApi.register_public_target_check` stores one check per recordable type per API. No check, a false check, the wrong type, a trashed recording, and an unpublished recording are the same 404.
-- `HandlerGuard.resolve_target!` is the lookup `capability!` and `endpoint!` use. MCP calls it instead of copying the rule. A cross-root target is read-only. `context.public_target?` is true only in that case. The caller's root stays the parent for creates.
+- `RecordingStudioApi.register_public_target_check` stores one check per recordable type per API. No check, a false check, a check that raises, the wrong type, a trashed recording, and an unpublished recording are the same 404. A raised check logs the error class.
+- `HandlerGuard.resolve_target!` is the lookup `capability!` and `endpoint!` use. MCP calls it instead of copying the rule. The check API is the access grant's API. A different `api:` raises `ArgumentError`. A cross-root target is read-only. `context.public_target?` is true only in that case. The caller's root stays the parent for creates.
 - Catalog entries include `target: "public_published"`. OpenAPI operations include `x-target: "public_published"`.
 
 ### Upgrade notes

@@ -18,7 +18,7 @@ RecordingStudioApi.register_public_target_check(
 
 Register a different check for a named API. A public check is not used on `operations`, and an operations check is not used on `public`. A second registration for the same type and API raises `ConfigurationError`.
 
-No check for the target's type on that API is a 404. A check that returns false is the same 404.
+No check for the target's type on that API is a 404. A check that returns false is the same 404. A check that raises is the same 404. The log line names the error class and does not include the recording.
 
 ## Opt in on the action
 
@@ -47,7 +47,7 @@ A resource handler for the same type and action does not carry `target:`. `capab
 
 1. The guard tries the caller's scoped lookup first. A recording already in that scope, including a trashed one, keeps today's result, role check, and error text.
 2. Otherwise the guard loads the id with `Recording.unscoped`. It then requires the expected recordable type, a kept recording, and a passing check.
-3. Any miss in that second step raises `NotFoundError` with `HandlerGuard::MISSING`. Type, trash, an unpublished recording, a false check, and a missing check all use that sentence. Callers cannot tell those states apart.
+3. Any miss in that second step raises `NotFoundError` with `HandlerGuard::MISSING`. Type, trash, an unpublished recording, a false check, a check that raises, and a missing check all use that sentence. Callers cannot tell those states apart.
 
 A blank id still uses the scoped missing message.
 
@@ -74,14 +74,13 @@ result = RecordingStudioApi::HandlerGuard.resolve_target!(
   access_grant: access_grant,
   id: id,
   recordable_type: "PressKit",
-  target: :public_published,
-  api: :public
+  target: :public_published
 )
 
 result.public_target?   # true when the recording is outside the caller's root
 result.recording        # read-only in that case
 ```
 
-Pass the request API as `api:`. `capability!` and `endpoint!` do that for you and then authorize. Prefer those when the dispatcher also runs the handler. `resolve_target!` is the shared lookup.
+The check API is the access grant's API (`access_grant.api_client.api_key`, or `public` when the client is missing). `capability!`, `endpoint!`, and `resolve_target!` take an optional `api:`. It has to be that same API. A different value raises `ArgumentError` and does not run the other API's check. Prefer those three methods when the dispatcher also authorizes and runs the handler. `resolve_target!` is the shared lookup.
 
 Idempotency, rate limits, metrics, and the response envelope are unchanged.

@@ -222,17 +222,6 @@ class ApiV1PublicPublishedTargetTest < ActionDispatch::IntegrationTest
     assert_equal true, result.recording.readonly?
     assert_equal @published.id, result.recording.id
 
-    error = assert_raises(RecordingStudioApi::NotFoundError) do
-      RecordingStudioApi::HandlerGuard.resolve_target!(
-        access_grant: grant,
-        id: @published.id,
-        recordable_type: "Page",
-        target: :public_published,
-        api: :operations
-      )
-    end
-    assert_equal RecordingStudioApi::HandlerGuard::MISSING, error.message
-
     reset_recording_studio_api_configuration!
     RecordingStudioApi.configuration.api(:operations) { |api| api.root_type = "AdminRoot" }
     RecordingStudioApi.register_public_target_check("Page", api: :operations, check: ->(*) { true })
@@ -246,6 +235,160 @@ class ApiV1PublicPublishedTargetTest < ActionDispatch::IntegrationTest
       )
     end
     assert_equal RecordingStudioApi::HandlerGuard::MISSING, error.message
+  end
+
+  test "a grant on one API cannot use another API's check" do
+    RecordingStudioApi.configuration.api(:operations) { |api| api.root_type = "AdminRoot" }
+    public_used = false
+    operations_used = false
+    RecordingStudioApi.register_public_target_check("Page", api: :public, check: lambda { |*|
+      public_used = true
+      true
+    })
+    RecordingStudioApi.register_public_target_check("Page", api: :operations, check: lambda { |*|
+      operations_used = true
+      false
+    })
+    client = Struct.new(:api_key).new("operations")
+    grant = RecordingStudioApi::AccessGrant.new(
+      api_client: client,
+      credential: nil,
+      access_recording: @access_recording,
+      root_recording: @root_recording
+    )
+
+    error = assert_raises(ArgumentError) do
+      RecordingStudioApi::HandlerGuard.resolve_target!(
+        access_grant: grant,
+        id: @published.id,
+        recordable_type: "Page",
+        target: :public_published,
+        api: :public
+      )
+    end
+    assert_includes error.message, "does not match the access grant"
+    refute public_used
+    refute operations_used
+
+    missed = assert_raises(RecordingStudioApi::NotFoundError) do
+      RecordingStudioApi::HandlerGuard.resolve_target!(
+        access_grant: grant,
+        id: @published.id,
+        recordable_type: "Page",
+        target: :public_published
+      )
+    end
+    assert_equal RecordingStudioApi::HandlerGuard::MISSING, missed.message
+    assert operations_used
+    refute public_used
+
+    register_contact!(name: :contact, target: :public_published, handler: boom_handler)
+    action = RecordingStudioApi.capability_action(:contact)
+    assert_raises(ArgumentError) do
+      RecordingStudioApi::HandlerGuard.capability!(
+        access_grant: grant,
+        api_client: client,
+        recordable_type: "Page",
+        action: action,
+        id: @published.id,
+        registration: nil,
+        api: :public
+      )
+    end
+    endpoint = register_press!(target: :public_published, handler: boom_handler)
+    assert_raises(ArgumentError) do
+      RecordingStudioApi::HandlerGuard.endpoint!(
+        access_grant: grant,
+        endpoint: endpoint,
+        id: @published.id,
+        api: :public
+      )
+    end
+    refute public_used
+  end
+
+  test "a check that raises is a 404 and the log names the error class" do
+    marker = "leak-#{@published.id}-#{@published.recordable.title}"
+    RecordingStudioApi.register_public_target_check("Page", check: ->(*) { raise marker })
+    register_surfaces!(handler: boom_handler)
+    io = StringIO.new
+
+    Rails.stub(:logger, Logger.new(io)) do
+      post contact_path(@published.id), headers: authorization_headers
+      assert_generic_miss
+      post press_path(@published.id), headers: authorization_headers
+      assert_generic_miss
+    end
+
+    warnings = io.string.lines.grep(/public target check failed/)
+    assert_equal 2, warnings.length
+    warnings.each do |line|
+      assert_includes line, "RuntimeError"
+      refute_includes line, marker
+      refute_includes line, @published.id
+    end
+  end
+
+  test "an endpoint allows a published cross-root target and creates the caller's record" do
+    register_published_check!
+    register_press!(target: :public_published, handler: contact_handler)
+
+    assert_difference -> { Page.where(title: "Caller note").count }, 1 do
+      post press_path(@published.id), headers: authorization_headers
+    end
+
+    assert_response :success
+    body = JSON.parse(response.body)
+    assert_equal @published.id, body.fetch("target_id")
+    assert_equal true, body.fetch("public_target")
+    assert_equal true, body.fetch("readonly")
+    assert_equal @root_recording.id, body.fetch("created_parent_id")
+    assert_equal @root_recording.id, body.fetch("created_root_id")
+    assert_equal "Published kit", @published.reload.recordable.title
+  end
+
+  test "an endpoint misses an unpublished cross-root target" do
+    register_published_check!
+    register_press!(target: :public_published, handler: boom_handler)
+
+    post press_path(@draft.id), headers: authorization_headers
+
+    assert_generic_miss
+  end
+
+  test "an endpoint without the flag misses a cross-root target" do
+    register_published_check!
+    register_press!(target: nil, handler: boom_handler)
+
+    post press_path(@published.id), headers: authorization_headers
+
+    assert_response :not_found
+    assert_equal api_scope_missing_message("Page"), error_message
+  end
+
+  test "an endpoint forbids a caller without the role on their workspace" do
+    register_published_check!
+    register_press!(target: :public_published, handler: boom_handler)
+    _view_root, view_access = create_access_recording_for(user: create_user, role: :view)
+    view_token = issue_oauth_access_token_for(access_recording: view_access, name: "View endpoint target")
+
+    post press_path(@published.id), headers: { "Authorization" => "Bearer #{view_token}" }
+
+    assert_response :forbidden
+    assert_equal unauthorized_role_message(:edit), error_message
+  end
+
+  test "an in-scope trashed target with the flag is not found" do
+    register_published_check!
+    register_surfaces!(handler: boom_handler)
+    trash!(@page_recording)
+
+    [contact_path(@page_recording.id), press_path(@page_recording.id)].each do |path|
+      post path, headers: authorization_headers
+
+      assert_response :not_found
+      assert_equal api_scope_missing_message("Page"), error_message
+    end
   end
 
   test "catalog and OpenAPI publish target public_published" do

@@ -33,6 +33,7 @@ module RecordingStudioApi
       end
 
       def capability!(access_grant:, api_client:, recordable_type:, action:, id:, registration:, before_authorize: nil, api: nil, &)
+        grant_api!(access_grant, api)
         source = registration || action
         # An owns_scoping read yields nil and returns. The handler owns scoping.
         # Lookup, before_authorize, and authorize! do not run. The block still runs.
@@ -73,6 +74,7 @@ module RecordingStudioApi
       end
 
       def endpoint!(access_grant:, endpoint:, id:, api: nil)
+        grant_api!(access_grant, api)
         return authorize_unscoped_endpoint!(access_grant, endpoint) unless endpoint.scopes_recording?
         return empty_result if HandlerScope.endpoint_opt_out?(endpoint)
         return authorize_unscoped_endpoint!(access_grant, endpoint) if endpoint.owns_scoping? && endpoint.http_verb != :get
@@ -92,6 +94,7 @@ module RecordingStudioApi
       end
 
       def resolve_target!(access_grant:, id:, recordable_type:, include_trashed: false, target: nil, api: nil)
+        resolved_api = grant_api!(access_grant, api)
         mode = HandlerScope.target_mode(target, name: "resolve_target!")
         if mode == HandlerScope::PUBLIC_PUBLISHED_TARGET
           raise ConfigurationError, "target: :public_published cannot be combined with include_trashed for resolve_target!" if include_trashed
@@ -100,7 +103,7 @@ module RecordingStudioApi
             access_grant:,
             id:,
             recordable_type:,
-            api: api_name(access_grant, api)
+            api: resolved_api
           )
           return result_for(recording, public_target:)
         end
@@ -206,7 +209,7 @@ module RecordingStudioApi
           id:,
           recordable_type:,
           target: :public_published,
-          api: api_name(access_grant, api)
+          api: api
         )
         recording = result.recording
         role = action_role(action, recording:, api_client:, access_grant:)
@@ -224,7 +227,7 @@ module RecordingStudioApi
           id:,
           recordable_type: endpoint.recordable_type,
           target: :public_published,
-          api: api_name(access_grant, api)
+          api: api
         )
         authorize_recording!(access_grant, authorization_subject(access_grant, result), endpoint.authorization_role, false)
         result
@@ -260,9 +263,23 @@ module RecordingStudioApi
 
         check = RecordingStudioApi.public_target_check_for(recordable_type, api: api)
         return false if check.nil?
-        return false unless check.call(recording)
 
-        true
+        public_target_check_passes?(check, recording)
+      end
+
+      def public_target_check_passes?(check, recording)
+        return true if check.call(recording)
+
+        false
+      rescue StandardError => e
+        log_public_target_check_error(e)
+        false
+      end
+
+      def log_public_target_check_error(error)
+        return unless defined?(Rails) && Rails.respond_to?(:logger) && Rails.logger
+
+        Rails.logger.warn("[RecordingStudioApi] public target check failed: #{error.class}")
       end
 
       def trashed_target?(recording)
@@ -282,10 +299,14 @@ module RecordingStudioApi
         raise NotFoundError, MISSING
       end
 
-      def api_name(access_grant, api)
-        return api if api.present?
+      def grant_api!(access_grant, api)
+        grant_api = RecordingStudioApi.configuration.canonical_api_name(access_grant.api_client&.api_key.presence || :public)
+        return grant_api if api.nil?
 
-        access_grant.api_client&.api_key.presence || :public
+        requested = RecordingStudioApi.configuration.canonical_api_name(api)
+        return grant_api if requested == grant_api
+
+        raise ArgumentError, "api #{requested} does not match the access grant api #{grant_api}"
       end
     end
   end

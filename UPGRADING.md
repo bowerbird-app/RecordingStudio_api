@@ -27,7 +27,7 @@ A caller can run an opted-in action on a published recording in another root. No
 4. Do not pass `owns_scoping: true` or `include_trashed: true` with `target: :public_published`. Registration raises `ConfigurationError`. An endpoint must already scope a recording.
 5. Authorize the action's role against the caller's workspace. The guard does this when the target is outside that workspace. Do not authorize against the target.
 6. Handlers may create the caller's own records under `context.root_recording`. `context.public_target?` is true for a cross-root target. That recording is read-only. `update!` and `destroy!` raise, and the row is unchanged. Do not write the target.
-7. Read `target` from the Documentation Catalog and `x-target` from OpenAPI. MCP should call `HandlerGuard.capability!`, `HandlerGuard.endpoint!`, or `HandlerGuard.resolve_target!` and pass the request API. Do not reimplement the lookup.
+7. Read `target` from the Documentation Catalog and `x-target` from OpenAPI. MCP should call `HandlerGuard.capability!`, `HandlerGuard.endpoint!`, or `HandlerGuard.resolve_target!`. The check API comes from the access grant. Pass `api:` only when it is that same API. A different value raises `ArgumentError`. Do not reimplement the lookup.
 8. Compare [v1.26.5...v1.28.0](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.26.5...v1.28.0). `1.27.0` is a separate change.
 
 If you are still on `1.26.5` or older, complete
