@@ -29,3 +29,20 @@ module ChromeResetIgnoresWildcardOrigin
 end
 
 Capybara::Selenium::Driver::ChromeDriver.prepend(ChromeResetIgnoresWildcardOrigin)
+
+# Chrome 158 answers "Node with given id does not belong to the document" when Turbo
+# replaces a node mid-check. Capybara retries a stale element. It does not retry that
+# unknown error, so the system test dies instead of looking again.
+module ChromeDetachedNodeIsStale
+  DETACHED_NODE = "Node with given id does not belong to the document"
+
+  def visible?
+    super
+  rescue Selenium::WebDriver::Error::UnknownError => e
+    raise unless e.message.include?(DETACHED_NODE)
+
+    raise Selenium::WebDriver::Error::StaleElementReferenceError, e.message
+  end
+end
+
+Capybara::Selenium::ChromeNode.prepend(ChromeDetachedNodeIsStale)
