@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Catalog entries include `target: "public_published"`. OpenAPI operations include `x-target: "public_published"`.
 
 ### Upgrade notes
-- Bump to `1.28.0`. No migration. Existing registrations behave as they did in 1.26.5.
+- Bump to `1.28.0`. No migration. Existing registrations behave as they did in 1.27.0.
 - Opt in with `target: :public_published` and register a check for the type and API. Do not combine the flag with `owns_scoping: true` or `include_trashed: true`.
 - A handler may create the caller's own records. It must not update or destroy the cross-root target. Those writes raise `ActiveRecord::ReadOnlyRecord`.
 - `HandlerGuard::Result` now includes `public_target` (false unless the target was resolved outside the caller's root). `ActionContext` and `RegisteredEndpointContext` accept `public_target` and answer `public_target?`.
