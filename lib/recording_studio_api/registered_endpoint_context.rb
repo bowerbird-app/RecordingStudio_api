@@ -9,7 +9,8 @@ module RecordingStudioApi
     :root_recording,
     :params,
     :progress_reporter,
-    :recording
+    :recording,
+    :public_target
   ) do
     include ProgressReporting
     include AuthorizedBy::Context
@@ -22,9 +23,14 @@ module RecordingStudioApi
       root_recording:,
       params:,
       progress_reporter: nil,
-      recording: nil
+      recording: nil,
+      public_target: false
     )
       super
+    end
+
+    def public_target?
+      public_target == true
     end
 
     def api_key

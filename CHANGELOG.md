@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-08
+
+### Added
+- `target: :public_published` on `register_capability_action` and on a recording-scoped `register_endpoint`. A caller can run that action against a kept recording in another root when the type's gem registered a check for that API. The default is unchanged.
+- `RecordingStudioApi.register_public_target_check` stores one check per recordable type per API. No check, a false check, the wrong type, a trashed recording, and an unpublished recording are the same 404.
+- `HandlerGuard.resolve_target!` is the lookup `capability!` and `endpoint!` use. MCP calls it instead of copying the rule. A cross-root target is read-only. `context.public_target?` is true only in that case. The caller's root stays the parent for creates.
+- Catalog entries include `target: "public_published"`. OpenAPI operations include `x-target: "public_published"`.
+
+### Upgrade notes
+- Bump to `1.28.0`. No migration. Existing registrations behave as they did in 1.26.5.
+- Opt in with `target: :public_published` and register a check for the type and API. Do not combine the flag with `owns_scoping: true` or `include_trashed: true`.
+- A handler may create the caller's own records. It must not update or destroy the cross-root target. Those writes raise `ActiveRecord::ReadOnlyRecord`.
+- `HandlerGuard::Result` now includes `public_target` (false unless the target was resolved outside the caller's root). `ActionContext` and `RegisteredEndpointContext` accept `public_target` and answer `public_target?`.
+- See [UPGRADING.md](UPGRADING.md) and [docs/public-published-target.md](docs/public-published-target.md).
+
 ## [1.27.0] - 2026-12-08
 
 ### Added

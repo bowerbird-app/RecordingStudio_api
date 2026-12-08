@@ -183,7 +183,7 @@ module RecordingStudioApi
             capability: nil,
             scope: nil,
             openapi: registered_endpoint_openapi(endpoint)
-          }
+          }.merge(endpoint_target_catalog_flag(endpoint))
         end
       end
 
@@ -600,7 +600,7 @@ module RecordingStudioApi
               capability: action.capability.to_s,
               scope: action.scope.to_s,
               openapi: openapi
-            }.merge(action_parent_catalog_flag(action))
+            }.merge(action_parent_catalog_flag(action)).merge(action_target_catalog_flag(action))
           end
       end
 
@@ -1206,6 +1206,18 @@ module RecordingStudioApi
         return {} unless action.respond_to?(:server_parent?) && action.server_parent?
 
         { parent: CreateParent::SERVER_FLAG }
+      end
+
+      def action_target_catalog_flag(action)
+        return {} unless action.respond_to?(:public_published_target?) && action.public_published_target?
+
+        { target: "public_published" }
+      end
+
+      def endpoint_target_catalog_flag(endpoint)
+        return {} unless endpoint.public_published_target?
+
+        { target: "public_published" }
       end
 
       def root_recordable_type?(recordable_type)

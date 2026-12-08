@@ -570,9 +570,10 @@ class HandlerGuardTest < ActiveSupport::TestCase
 
   def assert_nil_guard(result)
     assert_instance_of RecordingStudioApi::HandlerGuard::Result, result
-    assert_equal %i[recording parent_recording], result.class.members
+    assert_equal %i[recording parent_recording public_target], result.class.members
     assert_nil result.recording
     assert_nil result.parent_recording
+    assert_equal false, result.public_target?
   end
 
   def assert_missing(recordable_type = "Page", &)

@@ -2,6 +2,7 @@
 
 module RecordingStudioApi
   module HandlerScope
+    PUBLIC_PUBLISHED_TARGET = :public_published
     RESOURCE_ROLES = {
       "index" => :view,
       "show" => :view,
@@ -153,6 +154,27 @@ module RecordingStudioApi
 
     def dispatch_read?(action:, role:)
       real_read?(http_verb: action.http_verb, required_role: role, action_name: action.name)
+    end
+
+    def target_mode(value, name:)
+      return if value.nil?
+
+      mode = value.to_sym
+      return mode if mode == PUBLIC_PUBLISHED_TARGET
+
+      raise ConfigurationError, "target must be :public_published for #{name}"
+    rescue NoMethodError
+      raise ConfigurationError, "target must be :public_published for #{name}"
+    end
+
+    def assert_public_target!(name:, target:, owns_scoping:, include_trashed:, scopes_recording: true)
+      return if target.nil?
+
+      raise ConfigurationError, "target: :public_published cannot be combined with owns_scoping for #{name}" if owns_scoping
+      raise ConfigurationError, "target: :public_published cannot be combined with include_trashed for #{name}" if include_trashed
+      return if scopes_recording
+
+      raise ConfigurationError, "target: :public_published is only allowed when #{name} scopes a recording"
     end
   end
 end

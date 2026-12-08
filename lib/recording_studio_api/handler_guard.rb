@@ -3,7 +3,15 @@
 module RecordingStudioApi
   # Scope and authorize a recording before a caller runs the handler.
   class HandlerGuard
-    Result = Data.define(:recording, :parent_recording)
+    Result = Data.define(:recording, :parent_recording, :public_target) do
+      def initialize(recording:, parent_recording:, public_target: false)
+        super
+      end
+
+      def public_target?
+        public_target == true
+      end
+    end
     MISSING = "We couldn't find that item, or you don't have access to it."
     SCOPED_RESOURCE_ACTIONS = %i[show update destroy].freeze
 
@@ -24,7 +32,7 @@ module RecordingStudioApi
         result_for(recording)
       end
 
-      def capability!(access_grant:, api_client:, recordable_type:, action:, id:, registration:, before_authorize: nil)
+      def capability!(access_grant:, api_client:, recordable_type:, action:, id:, registration:, before_authorize: nil, api: nil, &)
         source = registration || action
         # An owns_scoping read yields nil and returns. The handler owns scoping.
         # Lookup, before_authorize, and authorize! do not run. The block still runs.
@@ -38,6 +46,12 @@ module RecordingStudioApi
           authorize_recording!(access_grant, access_grant.scope_recording, role, false)
           yield nil if block_given?
           return empty_result
+        end
+
+        if public_published_target?(source)
+          return public_published_capability!(
+            access_grant:, api_client:, recordable_type:, action:, id:, api:, before_authorize:, &
+          )
         end
 
         include_trashed = include_trashed_for?(
@@ -58,10 +72,12 @@ module RecordingStudioApi
         result_for(recording)
       end
 
-      def endpoint!(access_grant:, endpoint:, id:)
+      def endpoint!(access_grant:, endpoint:, id:, api: nil)
         return authorize_unscoped_endpoint!(access_grant, endpoint) unless endpoint.scopes_recording?
         return empty_result if HandlerScope.endpoint_opt_out?(endpoint)
         return authorize_unscoped_endpoint!(access_grant, endpoint) if endpoint.owns_scoping? && endpoint.http_verb != :get
+
+        return public_published_endpoint!(access_grant:, endpoint:, id:, api:) if endpoint.public_published_target?
 
         role = endpoint.authorization_role
         include_trashed = include_trashed?(endpoint, role: role)
@@ -73,6 +89,23 @@ module RecordingStudioApi
         )
         authorize_recording!(access_grant, recording, role, include_trashed)
         result_for(recording)
+      end
+
+      def resolve_target!(access_grant:, id:, recordable_type:, include_trashed: false, target: nil, api: nil)
+        mode = HandlerScope.target_mode(target, name: "resolve_target!")
+        if mode == HandlerScope::PUBLIC_PUBLISHED_TARGET
+          raise ConfigurationError, "target: :public_published cannot be combined with include_trashed for resolve_target!" if include_trashed
+
+          recording, public_target = lookup_public_or_scoped!(
+            access_grant:,
+            id:,
+            recordable_type:,
+            api: api_name(access_grant, api)
+          )
+          return result_for(recording, public_target:)
+        end
+
+        result_for(find_recording!(access_grant:, id:, recordable_type:, include_trashed:))
       end
 
       private
@@ -159,8 +192,100 @@ module RecordingStudioApi
         Result.new(recording: nil, parent_recording: nil)
       end
 
-      def result_for(recording)
-        Result.new(recording: recording, parent_recording: nil)
+      def result_for(recording, public_target: false)
+        Result.new(recording: recording, parent_recording: nil, public_target: public_target)
+      end
+
+      def public_published_target?(source)
+        source.respond_to?(:public_published_target?) && source.public_published_target?
+      end
+
+      def public_published_capability!(access_grant:, api_client:, recordable_type:, action:, id:, api:, before_authorize:)
+        result = resolve_target!(
+          access_grant:,
+          id:,
+          recordable_type:,
+          target: :public_published,
+          api: api_name(access_grant, api)
+        )
+        recording = result.recording
+        role = action_role(action, recording:, api_client:, access_grant:)
+        disabled_action = disabled_action_error(before_authorize, recording)
+        authorize_recording!(access_grant, authorization_subject(access_grant, result), role, false)
+        raise disabled_action if disabled_action
+
+        yield recording, result.public_target? if block_given?
+        result
+      end
+
+      def public_published_endpoint!(access_grant:, endpoint:, id:, api:)
+        result = resolve_target!(
+          access_grant:,
+          id:,
+          recordable_type: endpoint.recordable_type,
+          target: :public_published,
+          api: api_name(access_grant, api)
+        )
+        authorize_recording!(access_grant, authorization_subject(access_grant, result), endpoint.authorization_role, false)
+        result
+      end
+
+      def authorization_subject(access_grant, result)
+        return access_grant.scope_recording if result.public_target?
+
+        result.recording
+      end
+
+      def lookup_public_or_scoped!(access_grant:, id:, recordable_type:, api:)
+        return [find_recording!(access_grant:, id:, recordable_type:, include_trashed: false), false] if id.blank? || in_caller_scope?(access_grant, id)
+
+        [load_public_published!(id:, recordable_type:, api:), true]
+      end
+
+      def in_caller_scope?(access_grant, id)
+        access_grant.accessible_recordings(include_trashed: true).exists?(id: id)
+      end
+
+      def load_public_published!(id:, recordable_type:, api:)
+        recording = RecordingStudio::Recording.unscoped.find_by(id: id)
+        refuse_public_target! unless readable_public_target?(recording, recordable_type, api)
+
+        seal_cross_root_target!(recording)
+      end
+
+      def readable_public_target?(recording, recordable_type, api)
+        return false if recording.nil?
+        return false unless recording.recordable_type.to_s == recordable_type.to_s
+        return false if trashed_target?(recording)
+
+        check = RecordingStudioApi.public_target_check_for(recordable_type, api: api)
+        return false if check.nil?
+        return false unless check.call(recording)
+
+        true
+      end
+
+      def trashed_target?(recording)
+        table = recording.class.table_name
+        kept = recording.class.unscoped.where(id: recording.id).where(RecordingStudio.kept_sql(table))
+        !kept.exists?
+      end
+
+      def seal_cross_root_target!(recording)
+        recording.readonly!
+        recordable = recording.recordable if recording.respond_to?(:recordable)
+        recordable.readonly! if recordable.respond_to?(:readonly!)
+        recording
+      end
+
+      def refuse_public_target!
+        raise NotFoundError, MISSING
+      end
+
+      def api_name(access_grant, api)
+        return api if api.present?
+
+        access_grant.api_client&.api_key.presence || :public
       end
     end
   end

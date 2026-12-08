@@ -13,7 +13,7 @@ module RecordingStudioApi
     ALLOWED_HTTP_VERBS = %i[get post patch put delete].freeze
     ALLOWED_SCOPES = %i[collection resource member].freeze
 
-    attr_reader :name, :capability, :version, :version_notes, :deprecation, :http_verb, :handler, :serializer, :scope, :openapi, :input_contract, :required_role, :ui, :include_trashed, :owns_scoping, :trashed_semantics, :creates, :parent, :sensitive, :returns
+    attr_reader :name, :capability, :version, :version_notes, :deprecation, :http_verb, :handler, :serializer, :scope, :openapi, :input_contract, :required_role, :ui, :include_trashed, :owns_scoping, :trashed_semantics, :creates, :parent, :sensitive, :returns, :target
 
     def initialize(name:, capability:, http_verb:, handler:, version: nil, version_notes: nil, deprecation: nil, serializer: nil, scope: :member, openapi: nil, input_contract: nil, required_role: nil, **options)
       @name = name.to_s
@@ -37,6 +37,7 @@ module RecordingStudioApi
       @creates = HandlerScope.flag(options.delete(:creates) { false }, name: :creates)
       @parent = normalize_parent(options.delete(:parent))
       @sensitive = SensitiveFlag.boolean!(options.delete(:sensitive) { false }, name: name)
+      @target = HandlerScope.target_mode(options.delete(:target), name: name)
       raise ArgumentError, "unknown keywords: #{options.keys.join(', ')}" if options.any?
     end
 
@@ -76,6 +77,12 @@ module RecordingStudioApi
     private :validate_parent!, :normalize_parent
 
     def validate_handler_scope!
+      HandlerScope.assert_public_target!(
+        name: name,
+        target: target,
+        owns_scoping: owns_scoping,
+        include_trashed: include_trashed
+      )
       HandlerScope.assert_trashed_semantics!(
         name: name,
         trashed_semantics: trashed_semantics,
@@ -93,6 +100,10 @@ module RecordingStudioApi
 
     def owns_scoping?
       owns_scoping
+    end
+
+    def public_published_target?
+      target == HandlerScope::PUBLIC_PUBLISHED_TARGET
     end
 
     def creates?

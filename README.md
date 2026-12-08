@@ -25,6 +25,7 @@ see [UPGRADING.md](UPGRADING.md). The dummy Flatpack pin is `v0.2.20` so create 
 - authenticated API requests resolved into a `RecordingStudioApi::AccessGrant` that is passed to capability handlers
 - OAuth user writes use `access_grant.actor` (the signed-in person) as the event actor and store the API client as `impersonator`; they also store `authorized_by_type` and `authorized_by_id` on the event. A `client_credentials` grant with no user still writes as the API client.
 - capability-backed action registry with automatic action exposure when a recordable type enables that capability
+- optional `target: :public_published` so one action can run against a published recording in another root. See [docs/public-published-target.md](docs/public-published-target.md)
 - `register_endpoint` for named JSON endpoints that are not a recordable collection
 - optional `ui:` widget id on those registrations, on a resource operation in `operations:`, plus `ui_for` / `actions_for_ui` lookups
 - optional `sensitive:` on type operations, capability actions, and named endpoints, plus `lookup` for the registered handler, input contract, and output schema
@@ -1063,6 +1064,34 @@ index, show, and GET, and `:edit` otherwise, unless `required_role:` or
 `NotFoundError`. An in-scope id of the wrong recordable type is also
 `NotFoundError`. The message names the expected public type, the type of that
 id, and asks the caller to pass an id of the expected type.
+
+`target: :public_published` is the opt-in for a recording that is not in the
+caller's root. The type's gem registers the published check with
+`register_public_target_check`. The guard tries the scoped lookup first. A hit
+stays on today's path, including the role check against that recording. A miss
+loads the id unscoped, then requires the expected type, a kept recording, and
+a passing check. Failures raise `NotFoundError` with `HandlerGuard::MISSING`
+and no type hint. For that cross-root recording the role is checked against
+`access_grant.scope_recording`, and the handler receives the recording
+read-only, `context.public_target?` true, and the caller's `root_recording`
+for creates. A resource handler for the same type and action does not carry
+`target:`. `capability!` reads scope from that registration, so the action's
+flag is not applied. Leave the resource handler unset when `target:` should
+apply.
+`HandlerGuard.resolve_target!` is the lookup `capability!` and `endpoint!`
+call. MCP uses those methods and passes `api:`. The catalog field is `target`.
+The OpenAPI field is `x-target`. Details and the registration example are in
+[docs/public-published-target.md](docs/public-published-target.md).
+
+```ruby
+RecordingStudioApi::HandlerGuard.resolve_target!(
+  access_grant:,
+  id:,
+  recordable_type:,
+  target: :public_published,
+  api: :public
+)
+```
 
 Nested relationship handlers still resolve the parent and child in
 `RelationshipResourcesController`, which also authorizes the relationship.

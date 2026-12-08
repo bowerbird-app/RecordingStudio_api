@@ -12,7 +12,8 @@ module RecordingStudioApi
     :progress_reporter,
     :id,
     :recordable_type,
-    :idempotency_key
+    :idempotency_key,
+    :public_target
   ) do
     include ProgressReporting
     include AuthorizedBy::Context
@@ -28,9 +29,14 @@ module RecordingStudioApi
       progress_reporter: nil,
       id: nil,
       recordable_type: nil,
-      idempotency_key: nil
+      idempotency_key: nil,
+      public_target: false
     )
       super
+    end
+
+    def public_target?
+      public_target == true
     end
 
     def api_key
