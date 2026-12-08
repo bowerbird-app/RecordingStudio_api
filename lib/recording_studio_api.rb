@@ -260,8 +260,7 @@ module RecordingStudioApi
     end
 
     def register_public_target_check(recordable_type, api: :public, check:)
-      definition = configuration.api(api)
-      definition.public_target_checks.register(recordable_type, check, api: definition.name)
+      configuration.api(api).then { |definition| definition.public_target_checks.register(recordable_type, check, api: definition.name) }
     end
 
     def public_target_check_for(recordable_type, api: :public)
