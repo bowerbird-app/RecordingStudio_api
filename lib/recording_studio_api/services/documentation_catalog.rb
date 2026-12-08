@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "../record_response_schema"
+
 module RecordingStudioApi
   module Services
     class DocumentationCatalog # rubocop:disable Metrics/ClassLength
@@ -202,9 +204,17 @@ module RecordingStudioApi
           tags: endpoint.openapi_tags,
           parameters: endpoint.openapi_path_parameters + appended_registered_endpoint_parameters(endpoint),
           request_body: metadata[:request_body],
-          responses: metadata.fetch(:responses, default_registered_endpoint_responses)
+          responses: registered_endpoint_responses(endpoint, metadata)
         }
         openapi.compact.merge(metadata.except(:tags, :parameters, :request_body, :responses, :summary, :description))
+      end
+
+      def registered_endpoint_responses(endpoint, metadata)
+        provided = metadata[:responses]
+        base = provided.is_a?(Hash) ? provided : default_registered_endpoint_responses
+        return base unless returns_record?(endpoint)
+
+        assign_success_schema(base, record_response_schema(metadata, endpoint.recordable_type))
       end
 
       def appended_registered_endpoint_parameters(endpoint)
@@ -578,6 +588,7 @@ module RecordingStudioApi
             description = action_openapi.fetch(:description, "Execute the #{action.name} action.")
             openapi = merge_hashes(default_action_openapi(resource_name, recordable_type, action), action_openapi)
             description, openapi = apply_creates_idempotency(action, description, openapi)
+            openapi = apply_record_response(openapi, action, action_openapi, recordable_type)
 
             {
               verb: action.http_verb.to_s.upcase,
@@ -591,6 +602,50 @@ module RecordingStudioApi
               openapi: openapi
             }.merge(action_parent_catalog_flag(action))
           end
+      end
+
+      def apply_record_response(openapi, action, action_openapi, recordable_type)
+        return openapi unless returns_record?(action)
+
+        responses = openapi[:responses] || openapi["responses"]
+        openapi.merge(responses: assign_success_schema(responses, record_response_schema(action_openapi, recordable_type)))
+      end
+
+      def returns_record?(registration)
+        registration.respond_to?(:returns) && registration.returns == RecordResponseSchema::RECORD
+      end
+
+      def record_response_schema(openapi, recordable_type)
+        RecordResponseSchema.schema(
+          openapi: openapi,
+          returns: RecordResponseSchema::RECORD,
+          recordable_type: recordable_type,
+          api: @api_key
+        )
+      end
+
+      def assign_success_schema(responses, schema)
+        responses = responses.is_a?(Hash) ? responses.deep_dup : {}
+        status = matching_key(responses, "200")
+        response = hash_or_empty(responses[status])
+        content_key = matching_key(response, "content")
+        content = hash_or_empty(response[content_key])
+        media = matching_key(content, "application/json")
+        json = replace_schema(hash_or_empty(content[media]), schema)
+        responses.merge(status => response.merge(content_key => content.merge(media => json)))
+      end
+
+      def matching_key(hash, name)
+        hash.keys.find { |key| key.to_s == name } || name
+      end
+
+      def hash_or_empty(value)
+        value.is_a?(Hash) ? value : {}
+      end
+
+      def replace_schema(json, schema)
+        key = json.keys.find { |candidate| candidate.to_s == "schema" } || :schema
+        json.reject { |candidate, _| candidate.to_s == "schema" }.merge(key => schema.deep_dup)
       end
 
       def action_openapi_for(action, recordable_type)

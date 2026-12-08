@@ -2,6 +2,7 @@
 
 require_relative "action_input_contract"
 require_relative "handler_scope"
+require_relative "record_response_schema"
 require_relative "ui_widget_id"
 
 module RecordingStudioApi
@@ -15,10 +16,11 @@ module RecordingStudioApi
 
     RECORDING_ID_TOKENS = %w[:id :recording_id].freeze
 
-    attr_reader :name, :http_verb, :path, :handler, :serializer, :openapi, :input_contract, :ui, :recordable_type, :include_trashed, :owns_scoping, :required_role, :scopes_recording, :trashed_semantics, :sensitive
+    attr_reader :name, :http_verb, :path, :handler, :serializer, :openapi, :input_contract, :ui, :recordable_type, :include_trashed, :owns_scoping, :required_role, :scopes_recording, :trashed_semantics, :sensitive, :returns
 
     def initialize(name:, http_verb:, path:, handler:, serializer: nil, openapi: nil, input_contract: nil, ui: nil, recordable_type: nil, include_trashed: false, owns_scoping: false, required_role: nil, **options)
       @name = name.to_s
+      @returns = RecordResponseSchema.coerce(options.delete(:returns), name: @name)
       @http_verb = http_verb.to_sym
       @path = normalize_path(path)
       @handler = handler
@@ -61,6 +63,7 @@ module RecordingStudioApi
 
     def validate!
       raise ConfigurationError, "API endpoint name is required" if name.blank?
+      raise ConfigurationError, "recordable_type is required when #{name} returns a record" if returns == :record && recordable_type.blank?
       raise ConfigurationError, "Handler is required for #{name}" unless handler.respond_to?(:call)
       raise ConfigurationError, "Unsupported HTTP verb #{http_verb} for #{name}" unless ALLOWED_HTTP_VERBS.include?(http_verb)
       raise ConfigurationError, "Serializer must respond to call for #{name}" if serializer && !serializer.respond_to?(:call)

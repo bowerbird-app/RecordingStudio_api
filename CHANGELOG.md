@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.27.0] - 2026-12-08
+
+### Added
+- `returns: :record` on `register_capability_action` and `register_endpoint`. Lookup uses that type's record schema instead of `{ type: "object" }`. A named endpoint's documentation catalog entry and OpenAPI 200 response do the same. Pass `recordable_type:` for an endpoint, and pass it to `lookup` for an action. A 200 schema in `openapi:` replaces the record schema. The JSON body is unchanged.
+- Capability actions that omit `returns:` keep the record schema in the documentation catalog and in OpenAPI. Their lookup schema stays `{ type: "object" }`.
+
+### Upgrade notes
+- Bump to `1.27.0`. No migration.
+- Opt in with `returns: :record` where a handler returns the record and clients or MCP should see the record schema.
+- See [UPGRADING.md](UPGRADING.md).
+
 ## [1.26.5] - 2026-12-07
 
 ### Changed
