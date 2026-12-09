@@ -823,6 +823,82 @@ module RecordingStudioApi
         RecordingStudioApi.instance_variable_set(:@configuration, original_configuration) if original_configuration
       end
 
+      def test_catalog_uses_per_type_input_contract_and_drops_undeclared_properties
+        original_configuration = RecordingStudioApi.configuration
+        api_singleton = RecordingStudioApi.singleton_class
+        original_recordable_types = RecordingStudioApi.method(:api_recordable_types)
+
+        RecordingStudioApi.instance_variable_set(:@configuration, RecordingStudioApi::Configuration.new)
+        RecordingStudioApi.register_capability_action(
+          :enable_embed,
+          capability: :embeddable,
+          http_verb: :post,
+          handler: ->(_context) { :ok },
+          input_contract: {
+            fields: {
+              style_source: { type: :string, required: false },
+              font: { type: :string, required: false },
+              colours: { type: :string, required: false }
+            }
+          },
+          openapi: {
+            request_body: {
+              content: {
+                "application/json" => {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      style_source: { type: "string" },
+                      font: { type: "string" },
+                      colours: { type: "string" },
+                      extra_theme: { type: "string" }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          input_contract_for: lambda { |type:|
+            case type.to_s
+            when "Page"
+              { fields: { title: { type: :string, required: true, description: "Embed title" } } }
+            when "Folder"
+              {
+                fields: {
+                  style_source: { type: :string, required: false },
+                  font: { type: :string, required: false },
+                  colours: { type: :string, required: false }
+                }
+              }
+            end
+          }
+        )
+        %w[Page Folder Workspace].each { |type| RecordingStudioApi.register_recordable_type_api(type) }
+        api_singleton.send(:define_method, :api_recordable_types) { %w[Page Folder Workspace] }
+
+        RecordingStudio.stub(:capability_enabled?, ->(capability, **) { capability == :embeddable }) do
+          catalog = DocumentationCatalog.call
+          page = action_endpoint_for(catalog, "pages", "enable_embed")
+          folder = action_endpoint_for(catalog, "folders", "enable_embed")
+          workspace = action_endpoint_for(catalog, "workspaces", "enable_embed")
+
+          assert_equal ["title"], catalog_property_names(page)
+          assert_equal "Embed title", catalog_request_properties(page).fetch("title").fetch(:description)
+          assert_equal [:title], page.fetch(:input_contract).fetch(:fields).keys
+          refute_includes catalog_property_names(page), "extra_theme"
+
+          assert_equal %w[colours font style_source], catalog_property_names(folder)
+          assert_equal %i[colours font style_source], folder.fetch(:input_contract).fetch(:fields).keys.sort
+          refute_includes catalog_property_names(folder), "extra_theme"
+
+          assert_equal %w[colours extra_theme font style_source], catalog_property_names(workspace)
+          assert_equal %i[colours font style_source], workspace.fetch(:input_contract).fetch(:fields).keys.sort
+        end
+      ensure
+        api_singleton.send(:define_method, :api_recordable_types, original_recordable_types) if api_singleton && original_recordable_types
+        RecordingStudioApi.instance_variable_set(:@configuration, original_configuration) if original_configuration
+      end
+
       def test_catalog_selects_action_contract_by_api_version_profile
         original_configuration = RecordingStudioApi.configuration
         api_singleton = RecordingStudioApi.singleton_class
@@ -866,6 +942,14 @@ module RecordingStudioApi
       end
 
       private
+
+      def catalog_request_properties(endpoint)
+        endpoint.fetch(:openapi).fetch(:request_body).fetch(:content).fetch("application/json").fetch(:schema).fetch(:properties)
+      end
+
+      def catalog_property_names(endpoint)
+        catalog_request_properties(endpoint).keys.map(&:to_s).sort
+      end
 
       def action_endpoint_summary(catalog, resource_name, action_name)
         action_endpoint_for(catalog, resource_name, action_name).fetch(:summary)

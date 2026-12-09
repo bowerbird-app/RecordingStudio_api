@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.29.0] - 2026-12-09
+
+### Added
+- `input_contract_for:` on `register_capability_action`. The callable receives `type:` and returns that recordable type's input contract. Return nil to keep the static `input_contract`. A value that does not respond to `call` raises `ConfigurationError`.
+- Lookup, the documentation catalog, and OpenAPI use that type's contract. The catalog entry includes the resolved `input_contract`. A per-type request schema replaces merged request properties, so a type does not publish fields it does not accept.
+- `RecordingStudioApi.lookup(...).input_contract_for(type)` returns that type's field hash, or nil when the hook is absent or returns nil. The hash has the same shape as `input_contract`.
+
+### Upgrade notes
+- Bump to `1.29.0`. No migration. Registrations that omit `input_contract_for:` behave as they did in 1.28.0.
+- `returns: :record` and `target: :public_published` are unchanged.
+- See [UPGRADING.md](UPGRADING.md) and [docs/input-contract.md](docs/input-contract.md).
+
 ## [1.28.0] - 2026-12-08
 
 ### Added

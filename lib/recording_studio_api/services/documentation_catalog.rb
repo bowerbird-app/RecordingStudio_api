@@ -589,6 +589,7 @@ module RecordingStudioApi
             openapi = merge_hashes(default_action_openapi(resource_name, recordable_type, action), action_openapi)
             description, openapi = apply_creates_idempotency(action, description, openapi)
             openapi = apply_record_response(openapi, action, action_openapi, recordable_type)
+            openapi = apply_per_type_request_body(openapi, action, recordable_type)
 
             {
               verb: action.http_verb.to_s.upcase,
@@ -600,7 +601,9 @@ module RecordingStudioApi
               capability: action.capability.to_s,
               scope: action.scope.to_s,
               openapi: openapi
-            }.merge(action_parent_catalog_flag(action)).merge(action_target_catalog_flag(action))
+            }.merge(action_parent_catalog_flag(action))
+              .merge(action_target_catalog_flag(action))
+              .merge(catalog_input_contract(action, recordable_type))
           end
       end
 
@@ -791,18 +794,56 @@ module RecordingStudioApi
           }
         }
 
-        contract_request_body = input_contract_request_body(action)
+        contract_request_body = input_contract_request_body(action, recordable_type)
         openapi[:request_body] = contract_request_body if contract_request_body
 
         openapi
       end
 
-      def input_contract_request_body(action)
-        contract = if action.respond_to?(:request_input_contract)
-                     action.request_input_contract
-                   elsif action.respond_to?(:input_contract)
-                     action.input_contract
-                   end
+      def apply_per_type_request_body(openapi, action, recordable_type)
+        return openapi unless action.respond_to?(:input_contract_for)
+
+        contract = action.input_contract_for(recordable_type)
+        return openapi if contract.nil?
+
+        contract = contract.without_field(:parent_id) if action.respond_to?(:server_parent?) && action.server_parent?
+        replace_request_body_schema(openapi, input_contract_request_body_from(contract))
+      end
+
+      def replace_request_body_schema(openapi, replacement)
+        key = request_body_key(openapi)
+        return openapi.merge(request_body: replacement) if key.nil? && replacement
+        return openapi if key.nil?
+        return openapi.except(key) if replacement.nil?
+
+        schema = replacement.dig(:content, "application/json", :schema)
+        return openapi unless schema
+
+        body = hash_or_empty(openapi[key])
+        content_key = matching_key(body, "content")
+        content = hash_or_empty(body[content_key])
+        media_key = matching_key(content, "application/json")
+        media = replace_schema(hash_or_empty(content[media_key]), schema)
+        openapi.merge(key => body.merge(content_key => content.merge(media_key => media)))
+      end
+
+      def request_body_key(openapi)
+        openapi.keys.find { |key| %w[request_body requestBody].include?(key.to_s) }
+      end
+
+      def input_contract_request_body(action, recordable_type)
+        input_contract_request_body_from(documentation_input_contract(action, recordable_type))
+      end
+
+      def documentation_input_contract(action, recordable_type)
+        if action.respond_to?(:request_input_contract)
+          action.request_input_contract(type: recordable_type)
+        elsif action.respond_to?(:input_contract)
+          action.input_contract
+        end
+      end
+
+      def input_contract_request_body_from(contract)
         definition = contract&.as_json
         return unless definition.is_a?(Hash)
 
@@ -1212,6 +1253,13 @@ module RecordingStudioApi
         return {} unless action.respond_to?(:public_published_target?) && action.public_published_target?
 
         { target: "public_published" }
+      end
+
+      def catalog_input_contract(action, recordable_type)
+        contract = documentation_input_contract(action, recordable_type)
+        return {} if contract.nil?
+
+        { input_contract: contract.as_json }
       end
 
       def endpoint_target_catalog_flag(endpoint)

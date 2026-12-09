@@ -446,6 +446,76 @@ class ApiV1MemberActionsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "per-type input contract accepts that type's fields and rejects the other type's fields" do
+    RecordingStudio.enable_capability(:echoable, on: "Folder")
+    RecordingStudioApi.register_capability_action(
+      :enable_embed,
+      capability: :echoable,
+      http_verb: :post,
+      handler: lambda { |context|
+        { title: context.params[:title], style_source: context.params[:style_source] }
+      },
+      serializer: ->(result) { result },
+      input_contract: {
+        fields: {
+          style_source: { type: :string, required: false },
+          font: { type: :string, required: false },
+          colours: { type: :string, required: false }
+        }
+      },
+      input_contract_for: lambda { |type:|
+        case type.to_s
+        when "Page"
+          { fields: { title: { type: :string, required: true, allow_blank: false } } }
+        when "Folder"
+          {
+            fields: {
+              style_source: { type: :string, required: false },
+              font: { type: :string, required: false },
+              colours: { type: :string, required: false }
+            }
+          }
+        end
+      }
+    )
+    RecordingStudioApi.register_recordable_type_api("Folder")
+    folder = Folder.create!(name: "Styled folder")
+    folder_recording = RecordingStudio::Recording.create!(recordable: folder, parent_recording: @root_recording)
+
+    post member_action_path(@page_recording, :enable_embed),
+         params: { title: "Hello" },
+         as: :json,
+         headers: authorization_headers
+
+    assert_response :success
+    assert_equal "Hello", JSON.parse(response.body).fetch("title")
+    assert_nil JSON.parse(response.body).fetch("style_source")
+
+    post member_action_path(@page_recording, :enable_embed),
+         params: { style_source: "theme" },
+         as: :json,
+         headers: authorization_headers
+
+    assert_response :unprocessable_entity
+    assert_includes JSON.parse(response.body).dig("error", "details"), "Unknown parameters: style_source"
+
+    post "/recording_studio_api/api/v1/folders/#{folder_recording.id}/actions/enable_embed",
+         params: { style_source: "theme" },
+         as: :json,
+         headers: authorization_headers
+
+    assert_response :success
+    assert_equal "theme", JSON.parse(response.body).fetch("style_source")
+
+    post "/recording_studio_api/api/v1/folders/#{folder_recording.id}/actions/enable_embed",
+         params: { title: "Hello" },
+         as: :json,
+         headers: authorization_headers
+
+    assert_response :unprocessable_entity
+    assert_includes JSON.parse(response.body).dig("error", "details"), "Unknown parameters: title"
+  end
+
   test "an edit token with valid input runs the handler" do
     each_titled_action do |name, resource_handler|
       contract, ran = register_titled_action(name, resource_handler: resource_handler)

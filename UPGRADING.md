@@ -1,5 +1,21 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.29.0
+
+A capability action can publish a different input contract for each recordable type. No migration. Registrations that omit `input_contract_for:` keep the static `input_contract`.
+
+1. Bump the host gem to `1.29.0`. Gemspec ranges stay the same.
+2. Pass `input_contract_for:` when one type accepts fields another type must not list. The callable receives `type:` and returns a contract hash, an `ActionInputContract`, or nil. Nil keeps `input_contract`. A non-callable raises `ConfigurationError` at registration.
+3. Read the resolved fields from `RecordingStudioApi.lookup`. `input_contract` is the contract for the `recordable_type` you passed, or the static contract when you omit the type or the hook returns nil. `input_contract_for(type)` returns that type's field hash, or nil when the hook is absent or returns nil. MCP should call `input_contract_for(type)` and use `input_contract` when the method returns nil.
+4. The documentation catalog and OpenAPI request body use the same contract. A returned per-type contract replaces the request schema, including properties merged in from `openapi:` or `openapi_for:`. A nil hook keeps the previous merge.
+5. `returns: :record` and `target: :public_published` stay as they were in 1.28.0. A declared 200 schema still replaces the record schema.
+6. Compare [v1.28.0...v1.29.0](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.28.0...v1.29.0).
+
+Details and the hook signature are in [docs/input-contract.md](docs/input-contract.md).
+
+If you are still on `1.28.0` or older, complete
+[Upgrading to 1.28.0](#upgrading-to-1280) first.
+
 ## Upgrading to 1.28.0
 
 A caller can run an opted-in action on a published recording in another root. No migration. Registrations that omit `target:` stay scoped to the caller's root.

@@ -4,7 +4,18 @@ require_relative "record_response_schema"
 
 module RecordingStudioApi
   class Lookup
-    Result = Data.define(:handler, :input_contract, :output_schema, :sensitive, :apis)
+    Result = Data.define(:handler, :input_contract, :output_schema, :sensitive, :apis) do
+      def initialize(handler:, input_contract:, output_schema:, sensitive:, apis:, contract_for: nil)
+        @contract_for = contract_for
+        super(handler:, input_contract:, output_schema:, sensitive:, apis:)
+      end
+
+      def input_contract_for(type)
+        return if @contract_for.nil?
+
+        @contract_for.call(type)
+      end
+    end
 
     def self.call(api: :public, recordable_type: nil, operation: nil, action: nil, endpoint: nil, version: nil)
       new(
@@ -81,10 +92,11 @@ module RecordingStudioApi
 
       Result.new(
         handler: handler,
-        input_contract: contract_fields(action.input_contract),
+        input_contract: contract_fields(resolved_capability_contract(action)),
         output_schema: dup_payload(action_output_schema(action)),
         sensitive: action.sensitive,
-        apis: apis_for { |api| RecordingStudioApi.capability_action(@action, version: @version, api: api) }
+        apis: apis_for { |api| RecordingStudioApi.capability_action(@action, version: @version, api: api) },
+        contract_for: capability_contract_reader(action)
       )
     end
 
@@ -156,6 +168,27 @@ module RecordingStudioApi
       min_length = overlay[:minLength]
       field[:allow_blank] = false if min_length.is_a?(Numeric) && min_length >= 1
       field
+    end
+
+    def resolved_capability_contract(action)
+      return action.input_contract unless @recordable_type.present?
+
+      per_type_contract(action, @recordable_type) || action.input_contract
+    end
+
+    def per_type_contract(action, type)
+      return unless action.respond_to?(:input_contract_for)
+
+      action.input_contract_for(type)
+    end
+
+    def capability_contract_reader(action)
+      lambda do |type|
+        contract = per_type_contract(action, type)
+        return if contract.nil?
+
+        contract_fields(contract)
+      end
     end
 
     def contract_fields(contract)
