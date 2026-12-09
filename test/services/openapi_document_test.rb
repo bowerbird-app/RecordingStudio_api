@@ -731,6 +731,71 @@ module RecordingStudioApi
         end
       end
 
+      def test_per_type_input_contract_replaces_request_schema_properties
+        with_isolated_configuration do
+          singleton = RecordingStudioApi.singleton_class
+          original_recordable_types = RecordingStudioApi.method(:api_recordable_types)
+          singleton.send(:define_method, :api_recordable_types) { %w[Page Folder Workspace] }
+
+          RecordingStudioApi.register_capability_action(
+            :enable_embed,
+            capability: :embeddable,
+            http_verb: :post,
+            handler: ->(_context) { :ok },
+            returns: :record,
+            target: :public_published,
+            input_contract: embed_style_contract,
+            openapi: {
+              request_body: {
+                required: true,
+                content: {
+                  "application/json" => {
+                    schema: {
+                      type: "object",
+                      properties: {
+                        style_source: { type: "string" },
+                        font: { type: "string" },
+                        colours: { type: "string" },
+                        extra_theme: { type: "string" }
+                      },
+                      required: ["style_source"]
+                    }
+                  }
+                }
+              }
+            },
+            input_contract_for: embed_input_contract_for
+          )
+          %w[Page Folder Workspace].each { |type| RecordingStudioApi.register_recordable_type_api(type) }
+
+          RecordingStudio.stub(:capability_enabled?, ->(capability, **) { capability == :embeddable }) do
+            document = JSON.parse(OpenapiDocument.call.to_json)
+            page = embed_operation(document, "pages")
+            folder = embed_operation(document, "folders")
+            workspace = embed_operation(document, "workspaces")
+
+            assert_equal ["title"], request_properties(page).keys
+            refute request_properties(page).key?("style_source")
+            refute request_properties(page).key?("extra_theme")
+            assert_equal ["title"], request_schema(page).fetch("required")
+            assert_equal "public_published", page.fetch("x-target")
+            assert request_schema(page).fetch("properties").key?("title")
+            assert page.dig("responses", "200", "content", "application/json", "schema", "properties").key?("id")
+
+            assert_equal %w[colours font style_source], request_properties(folder).keys.sort
+            refute request_properties(folder).key?("extra_theme")
+            refute request_properties(folder).key?("title")
+            assert_equal "public_published", folder.fetch("x-target")
+            assert folder.dig("responses", "200", "content", "application/json", "schema", "properties").key?("id")
+
+            assert_equal %w[colours extra_theme font style_source], request_properties(workspace).keys.sort
+            assert_includes request_schema(workspace).fetch("required"), "style_source"
+          end
+        ensure
+          singleton.send(:define_method, :api_recordable_types, original_recordable_types)
+        end
+      end
+
       def test_openapi_includes_auto_enabled_capability_actions_and_excludes_opted_out_ones
         with_isolated_configuration do
           singleton = RecordingStudioApi.singleton_class
@@ -1317,6 +1382,39 @@ module RecordingStudioApi
 
       def list_response_schema(operation)
         operation.fetch(:responses).fetch("200").fetch("content").fetch("application/json").fetch("schema")
+      end
+
+      def embed_style_contract
+        {
+          fields: {
+            style_source: { type: :string, required: false },
+            font: { type: :string, required: false },
+            colours: { type: :string, required: false }
+          }
+        }
+      end
+
+      def embed_input_contract_for
+        lambda { |type:|
+          case type.to_s
+          when "Page"
+            { fields: { title: { type: :string, required: true } } }
+          when "Folder"
+            embed_style_contract
+          end
+        }
+      end
+
+      def embed_operation(document, resource)
+        document.fetch("paths").fetch("/recording_studio_api/api/v1/#{resource}/{id}/actions/enable_embed").fetch("post")
+      end
+
+      def request_schema(operation)
+        operation.dig("requestBody", "content", "application/json", "schema")
+      end
+
+      def request_properties(operation)
+        request_schema(operation).fetch("properties")
       end
 
       def query_parameter_names(operation)

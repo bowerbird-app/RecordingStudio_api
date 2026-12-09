@@ -30,6 +30,7 @@ see [UPGRADING.md](UPGRADING.md). The dummy Flatpack pin is `v0.2.20` so create 
 - optional `ui:` widget id on those registrations, on a resource operation in `operations:`, plus `ui_for` / `actions_for_ui` lookups
 - optional `sensitive:` on type operations, capability actions, and named endpoints, plus `lookup` for the registered handler, input contract, and output schema
 - optional `returns: :record` on a capability action or named endpoint, so lookup, the documentation catalog, and the OpenAPI 200 response use that type's record schema
+- optional `input_contract_for:` on a capability action, so lookup, the documentation catalog, and OpenAPI use that recordable type's input contract. See [docs/input-contract.md](docs/input-contract.md)
 - site-wide API usage metrics on the operations API via Recording Studio Metrics
 - preserved template reference material in `docs/gem_template/`
 - shared fixed-window rate limits through `RecordingStudioApi::RateLimit`
@@ -696,6 +697,10 @@ RecordingStudioApi.lookup(api: :public, recordable_type: "Page", operation: :des
 RecordingStudioApi.lookup(api: :public, recordable_type: "Page", action: :publish)
 RecordingStudioApi.lookup(api: :public, endpoint: :ping)
 ```
+
+Call `input_contract_for(type)` on a capability-action lookup to read that type's fields. The method returns nil when the action has no `input_contract_for:` hook or the hook returns nil. Use `input_contract` in that case. Both hashes use the same field shape. A field can include `type`, `required`, `allow_blank`, `enum`, `description`, `example`, `items`, and `properties`.
+
+When `lookup` receives `recordable_type:`, `input_contract` is that type's contract. A hook that returns nil leaves the static contract in `input_contract`. Omit `recordable_type` when `input_contract` should stay static while you call `input_contract_for` for more than one type. Type operations and named endpoints return nil from `input_contract_for`.
 
 Pass `returns: :record` on `register_capability_action` or `register_endpoint` when the handler returns that recordable's record. Lookup, the documentation catalog, and the OpenAPI 200 response then use `DocumentationCatalog.recording_schema` for the API you pass. Pass `recordable_type:` to `lookup` for an action so the schema includes that type's fields. Without a type, that lookup stays `{ type: "object" }`.
 
@@ -1547,6 +1552,30 @@ RecordingStudioApi.register_capability_action(
   }
 )
 ```
+
+Pass `input_contract_for:` when the fields depend on the recordable type. The callable receives `type:` and returns a contract hash, an `ActionInputContract`, or nil. A hash uses the same shape as `input_contract:`. Nil keeps the static contract. The documentation catalog stores that resolved contract on the action entry and builds the request body from it. OpenAPI publishes that request schema. A returned per-type contract replaces request properties from `openapi:` and `openapi_for:`, so a type does not list fields it does not accept. A hook that returns nil keeps the static contract and the usual request-body merge.
+
+```ruby
+RecordingStudioApi.register_capability_action(
+  :enable_embed,
+  capability: :embeddable,
+  handler: Embeddable::Enable,
+  input_contract: {
+    fields: {
+      style_source: { type: :string, required: false },
+      font: { type: :string, required: false },
+      colours: { type: :string, required: false }
+    }
+  },
+  input_contract_for: ->(type:) {
+    next unless type.to_s == "Page"
+
+    { fields: { title: { type: :string, required: true } } }
+  }
+)
+```
+
+`RecordingStudioApi.lookup(action: :enable_embed).input_contract_for("Page")` returns the Page field hash. `input_contract_for("Folder")` returns nil, and `input_contract` stays the static style fields. Request validation accepts `title` for Page and rejects `style_source`. Folder keeps the static contract. See [docs/input-contract.md](docs/input-contract.md).
 
 Pass `returns: :record` when the action returns the record. `lookup` then uses that type's record schema. Pass `recordable_type:` on the lookup. A 200 schema in `openapi:` or `openapi_for:` replaces the default record schema in the catalog and in OpenAPI. Lookup uses that declared schema. Without `returns:` and without a 200 schema, lookup stays `{ type: "object" }`.
 

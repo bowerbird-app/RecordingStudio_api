@@ -104,6 +104,7 @@ class LookupTest < Minitest::Test
       create.input_contract
     )
     assert_equal({}, destroy.input_contract)
+    assert_nil create.input_contract_for("Page")
     assert_equal "object", create.output_schema[:type]
     assert_equal %w[id type root_id created_at updated_at], create.output_schema[:required]
     assert create.output_schema[:properties].key?(:title)
@@ -647,6 +648,77 @@ class LookupTest < Minitest::Test
     assert_nil RecordingStudioApi.registered_endpoint(:current_page)
   end
 
+  def test_capability_action_uses_per_type_input_contract
+    register_embed_action
+
+    page = RecordingStudioApi.lookup(action: :enable_embed, recordable_type: "Page")
+    folder = RecordingStudioApi.lookup(action: :enable_embed, recordable_type: "Folder")
+    bare = RecordingStudioApi.lookup(action: :enable_embed)
+
+    assert_equal({ title: { type: :string, required: true } }, page.input_contract)
+    assert_equal page.input_contract, page.input_contract_for("Page")
+    assert_equal [:required, :type], page.input_contract_for("Page").fetch(:title).keys.sort
+    refute page.input_contract.key?(:style_source)
+    refute page.input_contract.key?(:font)
+    refute page.input_contract.key?(:colours)
+
+    assert_equal %i[colours font style_source], folder.input_contract.keys.sort
+    assert_equal folder.input_contract, folder.input_contract_for("Folder")
+    assert_equal [:required, :type], folder.input_contract_for("Folder").fetch(:font).keys.sort
+    assert_nil folder.input_contract_for("Workspace")
+
+    assert_equal %i[colours font style_source], bare.input_contract.keys.sort
+    assert_equal page.input_contract, bare.input_contract_for("Page")
+    assert_nil bare.input_contract_for("Workspace")
+    assert_nil bare.input_contract_for(nil)
+  end
+
+  def test_capability_action_input_contract_falls_back_when_hook_is_absent_or_nil
+    static = { style_source: { type: :string, required: false } }
+    RecordingStudioApi.register_capability_action(
+      :enable_embed,
+      capability: :embeddable,
+      handler: PublishHandler,
+      input_contract: { fields: static }
+    )
+    absent = RecordingStudioApi.lookup(action: :enable_embed, recordable_type: "Page")
+
+    assert_equal static, absent.input_contract
+    assert_nil absent.input_contract_for("Page")
+
+    RecordingStudioApi.instance_variable_set(:@configuration, RecordingStudioApi::Configuration.new)
+    RecordingStudioApi.register_capability_action(
+      :enable_embed,
+      capability: :embeddable,
+      handler: PublishHandler,
+      input_contract: { fields: static },
+      input_contract_for: lambda { |type:|
+        next if type.to_s == "Page"
+
+        { fields: { font: { type: :string, required: false } } }
+      }
+    )
+    blank = RecordingStudioApi.lookup(action: :enable_embed, recordable_type: "Page")
+
+    assert_equal static, blank.input_contract
+    assert_nil blank.input_contract_for("Page")
+    assert_equal({ font: { type: :string, required: false } }, blank.input_contract_for("Folder"))
+  end
+
+  def test_input_contract_for_must_be_callable
+    error = assert_raises(RecordingStudioApi::ConfigurationError) do
+      RecordingStudioApi.register_capability_action(
+        :enable_embed,
+        capability: :embeddable,
+        handler: PublishHandler,
+        input_contract_for: { fields: {} }
+      )
+    end
+
+    assert_includes error.message, "input_contract_for must respond to call"
+    assert_nil RecordingStudioApi.capability_action(:enable_embed)
+  end
+
   def test_lookup_returns_nil_for_unknown_targets
     register_page(operations: %i[index show])
 
@@ -656,6 +728,35 @@ class LookupTest < Minitest::Test
   end
 
   private
+
+  def register_embed_action
+    RecordingStudioApi.register_capability_action(
+      :enable_embed,
+      capability: :embeddable,
+      handler: PublishHandler,
+      input_contract: {
+        fields: {
+          style_source: { type: :string, required: false },
+          font: { type: :string, required: false },
+          colours: { type: :string, required: false }
+        }
+      },
+      input_contract_for: lambda { |type:|
+        case type.to_s
+        when "Page"
+          { fields: { title: { type: :string, required: true } } }
+        when "Folder"
+          {
+            fields: {
+              style_source: { type: :string, required: false },
+              font: { type: :string, required: false },
+              colours: { type: :string, required: false }
+            }
+          }
+        end
+      }
+    )
+  end
 
   def register_page(**)
     RecordingStudioApi.register_recordable_type_api(

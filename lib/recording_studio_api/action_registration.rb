@@ -29,6 +29,7 @@ module RecordingStudioApi
       @openapi = normalize_openapi(openapi)
       @per_type_openapi = options.delete(:openapi_for)
       @input_contract = normalize_input_contract(input_contract)
+      @per_type_input_contract = options.delete(:input_contract_for)
       @required_role = normalize_required_role(required_role)
       @include_trashed = HandlerScope.flag(options.delete(:include_trashed) { false }, name: :include_trashed)
       @owns_scoping = HandlerScope.flag(options.delete(:owns_scoping) { false }, name: :owns_scoping)
@@ -52,6 +53,7 @@ module RecordingStudioApi
       raise ConfigurationError, "OpenAPI metadata must be a hash for #{name}" unless openapi.is_a?(Hash)
 
       validate_openapi_for!
+      validate_input_contract_for!
       raise ConfigurationError, "Input contract must be a RecordingStudioApi::ActionInputContract for #{name}" if input_contract && !input_contract.is_a?(ActionInputContract)
       raise ConfigurationError, "required_role must be one of: #{valid_access_roles.join(', ')} for #{name}" if required_role && !valid_access_roles.include?(required_role)
 
@@ -114,10 +116,20 @@ module RecordingStudioApi
       CreateParent.server?(parent)
     end
 
-    def request_input_contract
-      return input_contract unless server_parent?
+    def input_contract_for(type)
+      return if @per_type_input_contract.nil? || type.nil?
 
-      input_contract&.without_field(:parent_id)
+      raw = @per_type_input_contract.call(type: type)
+      return if raw.nil?
+
+      normalize_input_contract(raw)
+    end
+
+    def request_input_contract(type: nil)
+      contract = input_contract_for(type) || input_contract
+      return contract unless server_parent?
+
+      contract&.without_field(:parent_id)
     end
 
     def applicable_to?(recordable_type)
@@ -224,6 +236,12 @@ module RecordingStudioApi
       return if @per_type_openapi.nil? || @per_type_openapi.respond_to?(:call)
 
       raise ConfigurationError, "openapi_for must respond to call for #{name}"
+    end
+
+    def validate_input_contract_for!
+      return if @per_type_input_contract.nil? || @per_type_input_contract.respond_to?(:call)
+
+      raise ConfigurationError, "input_contract_for must respond to call for #{name}"
     end
 
     def per_type_openapi_overlay(type:, action:)

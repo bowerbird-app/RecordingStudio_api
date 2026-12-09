@@ -322,6 +322,50 @@ class ActionInputContractTest < Minitest::Test
     assert_equal registration.openapi, registration.openapi_for
   end
 
+  def test_action_registration_input_contract_for_matches_input_contract
+    registration = RecordingStudioApi::ActionRegistration.new(
+      name: :enable_embed,
+      capability: :embeddable,
+      http_verb: :post,
+      handler: ->(_context) { true },
+      input_contract: {
+        fields: {
+          style_source: { type: :string, required: false }
+        }
+      },
+      input_contract_for: lambda { |type:|
+        next unless type.to_s == "Page"
+
+        { fields: { title: { type: :string, required: true } } }
+      }
+    )
+    registration.validate!
+
+    page = registration.input_contract_for("Page")
+
+    assert_kind_of RecordingStudioApi::ActionInputContract, registration.input_contract
+    assert_kind_of RecordingStudioApi::ActionInputContract, page
+    assert_equal [:title], page.as_json.fetch(:fields).keys
+    assert_equal true, page.as_json.dig(:fields, :title, :required)
+    assert_nil registration.input_contract_for("Folder")
+    assert_nil registration.input_contract_for(nil)
+    assert_equal [:style_source], registration.input_contract.as_json.fetch(:fields).keys
+  end
+
+  def test_action_registration_rejects_non_callable_input_contract_for
+    registration = RecordingStudioApi::ActionRegistration.new(
+      name: :enable_embed,
+      capability: :embeddable,
+      http_verb: :post,
+      handler: ->(_context) { true },
+      input_contract_for: { fields: {} }
+    )
+
+    error = assert_raises(RecordingStudioApi::ConfigurationError) { registration.validate! }
+
+    assert_includes error.message, "input_contract_for must respond to call"
+  end
+
   def test_action_registration_rejects_non_callable_openapi_for
     registration = RecordingStudioApi::ActionRegistration.new(
       name: :echo,

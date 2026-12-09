@@ -99,7 +99,7 @@ module RecordingStudioApi
         def capability_action_context(action)
           recordable_type = resolve_recordable_type!
           member_action_context(action, recordable_type, registration: nil) do |recording, public_target|
-            action_context(action, recording: recording, ignored_keys: ROUTE_PARAM_KEYS, public_target: public_target)
+            action_context(action, recording: recording, ignored_keys: ROUTE_PARAM_KEYS, public_target: public_target, recordable_type: recordable_type)
           end
         end
 
@@ -134,7 +134,7 @@ module RecordingStudioApi
             access_recording: current_access_recording,
             access_grant: current_access_grant,
             root_recording: current_root_recording,
-            params: action_params(action, ignored_keys: ROUTE_PARAM_KEYS),
+            params: action_params(action, ignored_keys: ROUTE_PARAM_KEYS, recordable_type: recordable_type),
             id: params[:id],
             recordable_type: recordable_type,
             idempotency_key: idempotency_key_header,
@@ -142,7 +142,7 @@ module RecordingStudioApi
           )
         end
 
-        def action_context(action, recording:, ignored_keys: [], public_target: false)
+        def action_context(action, recording:, ignored_keys: [], public_target: false, recordable_type: nil)
           RecordingStudioApi::ActionContext.new(
             recording: recording,
             api_client: current_api_client,
@@ -150,19 +150,23 @@ module RecordingStudioApi
             access_recording: current_access_recording,
             access_grant: current_access_grant,
             root_recording: current_root_recording,
-            params: action_params(action, ignored_keys: ignored_keys),
+            params: action_params(action, ignored_keys: ignored_keys, recordable_type: recordable_type),
             id: params[:id],
             idempotency_key: idempotency_key_header,
             public_target: public_target == true
           )
         end
 
-        def action_params(action, ignored_keys: [])
+        def action_params(action, ignored_keys: [], recordable_type: nil)
           raw_params = params.respond_to?(:to_unsafe_h) ? params.to_unsafe_h : {}
           filtered_params = raw_params.except(*RESERVED_ACTION_PARAM_KEYS, *ignored_keys)
           normalized_params = filtered_params.respond_to?(:deep_symbolize_keys) ? filtered_params.deep_symbolize_keys : {}
 
-          contract = action.respond_to?(:request_input_contract) ? action.request_input_contract : action.input_contract
+          contract = if action.respond_to?(:request_input_contract)
+                       action.request_input_contract(type: recordable_type)
+                     else
+                       action.input_contract
+                     end
           return normalized_params if contract.nil?
 
           normalized_params = normalized_params.except(:parent_id, "parent_id") if action.respond_to?(:server_parent?) && action.server_parent?
