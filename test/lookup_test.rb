@@ -12,6 +12,7 @@ class LookupTest < Minitest::Test
   def setup
     @original_configuration = RecordingStudioApi.instance_variable_get(:@configuration)
     RecordingStudioApi.instance_variable_set(:@configuration, RecordingStudioApi::Configuration.new)
+    RecordingStudioApi.configuration.raise_on_untyped_output_fields = false
     RecordingStudioApi.register_default_resource_actions!
   end
 
@@ -408,6 +409,37 @@ class LookupTest < Minitest::Test
     assert_equal({ type: :string, required: false, allow_blank: true }, create.input_contract[:credit_id])
     refute update.input_contract.key?(:credit_id)
     assert_equal({}, update.input_contract)
+  end
+
+  def test_index_lookup_output_schema_covers_the_list_and_the_count
+    register_page(
+      openapi: {
+        details_schema: {
+          type: "object",
+          properties: {
+            title: { type: "string" }
+          }
+        }
+      }
+    )
+
+    schema = RecordingStudioApi.lookup(recordable_type: "Page", operation: :index).output_schema
+    list_schema, count_schema = schema.fetch(:oneOf)
+    show = RecordingStudioApi.lookup(recordable_type: "Page", operation: :show)
+
+    assert_equal RecordingStudioApi::Services::DocumentationCatalog.index_output_schema("Page", filter_meta: true), schema
+    assert_equal "Resource list", list_schema.fetch(:title)
+    assert_equal %w[resource type records meta], list_schema.fetch(:required)
+    assert_equal %w[limit sort order has_more next_pagination_token], list_schema.dig(:properties, :meta, :required)
+    assert list_schema.dig(:properties, :meta, :properties).key?(:total_count)
+    assert list_schema.dig(:properties, :meta, :properties).key?(:filter)
+    assert list_schema.dig(:properties, :records, :items, :properties).key?(:title)
+    assert_equal "Count", count_schema.fetch(:title)
+    assert_equal ["total_count"], count_schema.fetch(:required)
+    assert_equal false, count_schema.fetch(:additionalProperties)
+    assert_equal [:total_count], count_schema.fetch(:properties).keys
+    assert_equal "object", show.output_schema.fetch(:type)
+    refute show.output_schema.key?(:oneOf)
   end
 
   def test_lookup_deep_dups_schema_and_contract

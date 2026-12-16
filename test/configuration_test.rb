@@ -58,6 +58,7 @@ class ConfigurationTest < Minitest::Test
     assert_equal false, configuration.documentation_enabled
     assert_nil configuration.documentation_access
     assert_nil configuration.documentation_layout_name
+    assert_equal Rails.env.test?, configuration.raise_on_untyped_output_fields
     assert_nil configuration.layout_name
     assert_nil configuration.layout
     assert_equal true, configuration.rate_limit_oauth_enabled

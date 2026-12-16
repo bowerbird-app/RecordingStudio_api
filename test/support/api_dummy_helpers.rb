@@ -29,6 +29,8 @@ module ApiDummyHelpers # rubocop:disable Metrics/ModuleLength
     configuration.rate_limit_api_failed_auth_enabled = false
     configuration.rate_limit_api_enabled = false
     configuration.rate_limit_fail_closed = false
+    # These fixtures omit field types. A fresh configuration still raises in test.
+    configuration.raise_on_untyped_output_fields = false
     configuration.root_type = "Workspace"
     RecordingStudioApi.instance_variable_set(:@configuration, configuration)
     RecordingStudioApi::Concerns::RateLimiting.reset_redis_client!
@@ -66,7 +68,15 @@ module ApiDummyHelpers # rubocop:disable Metrics/ModuleLength
       api: :operations,
       operations: %i[index show],
       serializer: ->(recordable, **) { { name: recordable.name } },
-      output_keys: %i[name]
+      output_keys: %i[name],
+      openapi: {
+        details_schema: {
+          type: "object",
+          properties: {
+            name: { type: "string" }
+          }
+        }
+      }
     )
   end
 

@@ -913,7 +913,9 @@ module RecordingStudioApi
           document = with_recordable_types(%w[Page Folder]) { OpenapiDocument.call }
           properties = document.dig(:paths, "/recording_studio_api/api/v1/pages/{id}", "get", :responses, "200", "content", "application/json", "schema", "properties")
 
-          assert_equal "string", properties.fetch("slug").fetch("type")
+          slug = properties.fetch("slug")
+          refute slug.key?("type")
+          assert_equal "This field is untyped.", slug.fetch("description")
           assert_equal "string", properties.fetch("title").fetch("type")
           assert_equal "array", properties.fetch("folders").fetch("type")
           assert_equal true, properties.fetch("owner").fetch("nullable")
@@ -1080,7 +1082,9 @@ module RecordingStudioApi
             assert_equal false, nested_list.fetch("properties").fetch("meta").fetch("properties").key?("filter")
             assert_equal true, nested_list.fetch("properties").fetch("meta").fetch("properties").key?("total_count")
             assert_equal true, normal_list.fetch("properties").fetch("meta").fetch("properties").key?("filter")
-            assert_equal "string", nested_list.fetch("properties").fetch("records").fetch("items").fetch("properties").fetch("name").fetch("type")
+            name_schema = nested_list.fetch("properties").fetch("records").fetch("items").fetch("properties").fetch("name")
+            refute name_schema.key?("type")
+            assert_equal "This field is untyped.", name_schema.fetch("description")
 
             count_parameter = document.dig(:paths, "/recording_studio_api/api/v1/folders", "get", :parameters)
                                       .find { |parameter| parameter.fetch("name") == "count" }
@@ -1111,7 +1115,11 @@ module RecordingStudioApi
                        output_keys: %i[name], limit: 20, endpoints: %i[index create] }
           }
         )
-        operations.recordable_registry.register("Folder", operations: %i[index])
+        operations.recordable_registry.register(
+          "Folder",
+          operations: %i[index],
+          openapi: { details_schema: { properties: { name: { type: "string" } } } }
+        )
 
         document = OpenapiDocument.call(api: :operations)
         paths = document.fetch(:paths).keys
@@ -1510,6 +1518,8 @@ module RecordingStudioApi
       end
 
       def with_recordable_registration(recordable_type, openapi:, serializer: nil, output_keys: nil, fields: nil, relationships: nil, operations: nil, sortable_attributes: nil, writable_attributes: nil, default_order: nil)
+        previous_raise = RecordingStudioApi.configuration.raise_on_untyped_output_fields
+        RecordingStudioApi.configuration.raise_on_untyped_output_fields = false
         registry = RecordingStudioApi.configuration.recordable_registry
         registrations = registry.instance_variable_get(:@registrations)
         key = recordable_type.to_s
@@ -1531,6 +1541,7 @@ module RecordingStudioApi
       ensure
         registrations.delete(key)
         registrations[key] = existing if existing
+        RecordingStudioApi.configuration.raise_on_untyped_output_fields = previous_raise
       end
     end
   end

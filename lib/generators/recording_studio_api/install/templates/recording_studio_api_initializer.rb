@@ -17,6 +17,9 @@ RecordingStudioApi.configure do |config|
   # config.documentation_enabled = true
   # config.documentation_access = :authenticated
 
+  # Output fields with no declared type warn. The test environment raises instead.
+  # config.raise_on_untyped_output_fields = false
+
   # Timeout in seconds for external calls
   # config.timeout = 5
 
