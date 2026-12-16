@@ -89,6 +89,7 @@ module RecordingStudioApi
         recordable_type: incoming.recordable_type,
         serializer: merge_value("serializer", existing.serializer, incoming.serializer),
         output_keys: existing.output_keys | incoming.output_keys,
+        output_schemas: merge_output_schemas(existing, incoming),
         fields: merge_definitions("field", existing.fields, incoming.fields),
         openapi: deep_merge_hashes(existing.openapi, incoming.openapi),
         sortable_attributes: existing.sortable_attributes | incoming.sortable_attributes,
@@ -186,6 +187,22 @@ module RecordingStudioApi
         auto_capability_actions_supplied: existing.auto_capability_actions_supplied? || incoming.auto_capability_actions_supplied?,
         metrics_supplied: existing.metrics_supplied? || incoming.metrics_supplied?
       }
+    end
+
+    def merge_output_schemas(existing, incoming)
+      (existing.output_keys | incoming.output_keys).each_with_object({}) do |name, schemas|
+        established = existing.output_schema_for(name)
+        replacement = incoming.output_schema_for(name)
+        schema = if established.nil?
+                   replacement
+                 elsif replacement.nil? || established == replacement
+                   established
+                 else
+                   raise ConfigurationError,
+                         "Output type for #{name} cannot be redefined incompatibly for #{incoming.recordable_type}"
+                 end
+        schemas[name] = schema if schema
+      end
     end
 
     def merge_definitions(kind, existing, incoming)

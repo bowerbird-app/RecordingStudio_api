@@ -47,21 +47,13 @@ RecordingStudioApi.register_recordable_type_api(
   api: :operations,
   operations: %i[index show],
   serializer: ->(recordable, **) { { name: recordable.name } },
-  output_keys: %i[name],
-  openapi: {
-    details_schema: {
-      type: "object",
-      properties: {
-        name: { type: "string" }
-      }
-    }
-  }
+  output_keys: { name: { type: :string } }
 )
 
 RecordingStudioApi.register_recordable_type_api(
   "Workspace",
   serializer: ->(recordable, **) { { name: recordable.name } },
-  output_keys: %i[name],
+  output_keys: { name: { type: :string, description: "Workspace attributes." } },
   writable_attributes: %i[name],
   relationships: {
     folders: {
@@ -97,16 +89,8 @@ RecordingStudioApi.register_recordable_type_api(
         ).order(:created_at, :id).first
       end,
       serializer: ->(folder, **) { { name: folder.name } },
-      output_keys: %i[name],
-      description: "The first Folder directly inside this workspace.",
-      openapi: {
-        details_schema: {
-          type: "object",
-          properties: {
-            name: { type: "string" }
-          }
-        }
-      }
+      output_keys: { name: { type: :string } },
+      description: "The first Folder directly inside this workspace."
     }
   },
   openapi: {
@@ -187,21 +171,13 @@ RecordingStudioApi.register_recordable_type_api(
   "Page",
   operations: %i[index show],
   serializer: ->(recordable, **) { { title: recordable.title } },
-  output_keys: %i[title],
-  openapi: {
-    details_schema: {
-      type: "object",
-      properties: {
-        title: { type: "string" }
-      }
-    }
-  }
+  output_keys: { title: { type: :string } }
 )
 
 RecordingStudioApi.register_recordable_type_api(
   "Folder",
   serializer: ->(recordable, **) { { name: recordable.name } },
-  output_keys: %i[name],
+  output_keys: { name: { type: :string, description: "Folder attributes." } },
   writable_attributes: %i[name],
   capability_actions: %i[move],
   openapi: {

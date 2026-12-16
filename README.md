@@ -657,9 +657,13 @@ RecordingStudioApi.configuration.hooks.run(:before_initialize)
 RecordingStudioApi.register_recordable_type_api(
   "Page",
   serializer: ->(recordable, **) { { title: recordable.title } },
-  output_keys: %i[title],
+  output_keys: { title: { type: :string } },
   fields: {
-    cover_image_url: { resolver: ->(context) { context.recordable.cover_image_url }, include: true }
+    cover_image_url: {
+      resolver: ->(context) { context.recordable.cover_image_url },
+      include: true,
+      type: :string
+    }
   },
   writable_attributes: %i[title],
   operations: %i[index show create update destroy],
@@ -708,7 +712,9 @@ Omit `returns:` and lookup stays `{ type: "object" }`. A named endpoint stays `{
 
 Index lookup uses the list schema. The response is `{ resource, type, records, meta }`, or `{ total_count }` when `count=true`. `meta` requires `limit`, `sort`, `order`, `has_more`, and `next_pagination_token`. REST docs use the same schema. Show, create, update, and destroy stay one record.
 
-An output field with no type in `fields` `openapi` and no `details_schema` entry is untyped. The schema has no `type` and the description `This field is untyped.` The gem warns with the recordable type and the field name. `config.raise_on_untyped_output_fields` raises `ConfigurationError` instead. It defaults to true in the test environment and false otherwise. Declare the type on `details_schema` or the field `openapi`. A custom relationship has no child type, so declare its output keys on that relationship's `openapi` `details_schema`.
+Output types are declared once. A serializer key declares its type in the `output_keys` hash. A resolved field declares `type`, `items`, and `properties` on the field. Record serializers, the documentation catalog, and `RecordingStudioApi.lookup` read that declaration. `details_schema` is the create and update input schema. It does not type response fields.
+
+An output field with no `type` is untyped. The schema has no `type` and the description `This field is untyped.` The gem warns with the recordable type and the field name. `config.raise_on_untyped_output_fields` raises `ConfigurationError` instead. It defaults to true in the test environment and false otherwise. A name list for `output_keys` is untyped. A children relationship uses the child type's declaration for the names it lists. A custom relationship declares types on its own `output_keys` hash.
 
 An endpoint that passes `returns: :record` must also pass `recordable_type:`. Any other `returns:` value raises `ConfigurationError` at registration.
 
@@ -729,7 +735,7 @@ RecordingStudioApi.register_recordable_type_api(
   "RecordingStudioPresskits::PressKit",
   public_name: "PressKit",
   serializer: ->(press_kit, **) { { title: press_kit.title } },
-  output_keys: %i[title]
+  output_keys: { title: { type: :string } }
 )
 ```
 
@@ -744,14 +750,14 @@ field metadata describes response data only and never grants write access.
 
 A create-only input is a writable attribute listed in `immutable_fields`. It may be a column or
 another name the recordable accepts on create. `RecordingStudioApi.lookup` includes it on `:create`
-and omits it on `:update`. Built-in create assigns it. Update ignores it. Put the field on
-`details_schema` when lookup should copy a type. Authorization stays in Accessible.
+and omits it on `:update`. Built-in create assigns it. Update ignores it. Put the input type on
+`details_schema`. Put the response type on `output_keys`. Authorization stays in Accessible.
 
 ```ruby
 RecordingStudioApi.register_recordable_type_api(
   "RecordingStudioPresskits::CreditLine",
   serializer: ->(line, **) { { role: line.role } },
-  output_keys: %i[role],
+  output_keys: { role: { type: :string } },
   writable_attributes: %i[role credit_id],
   immutable_fields: %i[credit_id],
   openapi: {
@@ -1180,6 +1186,19 @@ end
 
 `assert_billing_denial` fails when the code is not in the registry.
 
+The same helper checks a real response against the declared output schema. `operation` is `:show`, `:index`, `:create`, or `:update`. Pass `count: true` for an index count. A mismatch names the path and the expected and actual types.
+
+```ruby
+get "/api/v1/press_kits/#{press_kit.id}", headers: bearer
+assert_output_schema("PressKit", :show)
+
+get "/api/v1/press_kits", headers: bearer
+assert_output_schema("PressKit", :index)
+
+get "/api/v1/press_kits", params: { count: true }, headers: bearer
+assert_output_schema("PressKit", :index, count: true)
+```
+
 A dispatcher that calls a handler itself, including Recording Studio MCP,
 calls `HandlerGuard` and then `RecordingStudioApi::BillingDenial.interpret`.
 Render 402 only when that returns a payload. An `owns_scoping` handler
@@ -1187,20 +1206,72 @@ authorizes before it returns a billing denial.
 
 ### Fields, relationships, and includes
 
-Resource registration declares the flat fields and named relationships an API may expose.
-`output_keys` is the serializer response allowlist. `fields` declares separately resolved flat
-response fields with a callable `resolver`, an `include` policy, and optional OpenAPI metadata.
+Resource registration declares the fields and named relationships an API may expose.
+`output_keys` is the serializer response declaration. A hash value is that key's output type.
+A name list is an untyped allowlist. `fields` declares a resolved value with a callable `resolver`,
+an `include` policy, and the same output type keys (`type`, `items`, `properties`).
+
+A press kit can declare sections, items, quotes, embargo, and cover in that one place:
+
+```ruby
+RecordingStudioApi.register_recordable_type_api(
+  "PressKit",
+  serializer: ->(press_kit, **) {
+    { embargo: press_kit.embargo, cover: press_kit.cover, sections: press_kit.sections }
+  },
+  output_keys: {
+    embargo: {
+      type: :object,
+      nullable: true,
+      properties: {
+        ends_at: { type: :string, format: "date-time", nullable: true }
+      }
+    },
+    cover: {
+      type: :object,
+      nullable: true,
+      properties: {
+        url: { type: :string },
+        alt: { type: :string }
+      }
+    },
+    sections: {
+      type: :array,
+      items: {
+        type: :object,
+        properties: {
+          kind: { type: :string },
+          items: {
+            type: :array,
+            items: { type: :object, properties: { body: { type: :string } } }
+          },
+          quotes: {
+            type: :array,
+            items: {
+              type: :object,
+              properties: {
+                text: { type: :string },
+                attribution: { type: :string }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+)
+```
 
 ```ruby
 RecordingStudioApi.register_recordable_type_api(
   "Project",
   serializer: ->(project, **) { { name: project.name, external_key: project.external_key } },
-  output_keys: %i[name external_key],
+  output_keys: { name: { type: :string }, external_key: { type: :string } },
   fields: {
     cover_image_url: {
       resolver: ->(context) { context.recordable.cover_image_url },
       include: true,
-      openapi: { type: :string }
+      type: :string
     }
   },
   writable_attributes: %i[name external_key],
@@ -1215,7 +1286,7 @@ RecordingStudioApi.register_recordable_type_api(
       include: true,
       resolver: ->(context) { context.recordable.owner },
       serializer: ->(owner, **) { { name: owner.name } },
-      output_keys: %i[name]
+      output_keys: { name: { type: :string } }
     }
   }
 )

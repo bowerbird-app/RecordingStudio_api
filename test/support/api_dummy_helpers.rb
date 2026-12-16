@@ -68,15 +68,7 @@ module ApiDummyHelpers # rubocop:disable Metrics/ModuleLength
       api: :operations,
       operations: %i[index show],
       serializer: ->(recordable, **) { { name: recordable.name } },
-      output_keys: %i[name],
-      openapi: {
-        details_schema: {
-          type: "object",
-          properties: {
-            name: { type: "string" }
-          }
-        }
-      }
+      output_keys: { name: { type: :string } }
     )
   end
 
@@ -232,7 +224,7 @@ module ApiDummyHelpers # rubocop:disable Metrics/ModuleLength
       api: api_name,
       operations: %i[index show],
       serializer: ->(recordable, **) { { name: recordable.name } },
-      output_keys: %i[name]
+      output_keys: { name: { type: :string } }
     )
   end
 
@@ -344,7 +336,7 @@ module ApiDummyHelpers # rubocop:disable Metrics/ModuleLength
     RecordingStudioApi.register_recordable_type_api(
       "Workspace",
       serializer: ->(recordable, **) { { name: recordable.name } },
-      output_keys: %i[name],
+      output_keys: { name: { type: :string, description: "Workspace attributes." } },
       sortable_attributes: %i[name],
       writable_attributes: %i[name],
       openapi: {
@@ -361,7 +353,7 @@ module ApiDummyHelpers # rubocop:disable Metrics/ModuleLength
     RecordingStudioApi.register_recordable_type_api(
       "Folder",
       serializer: ->(recordable, **) { { name: recordable.name } },
-      output_keys: %i[name],
+      output_keys: { name: { type: :string, description: "Folder attributes." } },
       sortable_attributes: %i[name],
       writable_attributes: %i[name],
       capability_actions: %i[move],

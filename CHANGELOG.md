@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.31.0] - 2026-12-16
+
+### Added
+- Output types are declared once, on `output_keys` or on a field (`type`, `items`, `properties`, and the other JSON Schema keys the docs publish). Record serializers, REST docs, and `RecordingStudioApi.lookup` read that declaration. Nested arrays and objects use `items` and `properties`.
+- `assert_output_schema(recordable_type, operation, count: false)` in `RecordingStudioApi::TestHelpers`. It checks a response against the declared output schema for show, index, create, update, and index `count: true`. A mismatch names the path and the expected and actual types.
+
+### Changed
+- `details_schema` is input only. It no longer types response fields. A field `openapi` hash is no longer an output schema. Declare the type on the field.
+- A custom relationship types its output keys on `output_keys`. A children relationship uses the child type's output declaration for those keys.
+
+### Upgrade notes
+- Bump to `1.31.0`. No migration.
+- Move response types off `details_schema` and field `openapi` onto `output_keys` or the field. Keep `details_schema` for create and update input.
+- An output field with no type still warns, and still raises in the test environment when `raise_on_untyped_output_fields` is true.
+- See [UPGRADING.md](UPGRADING.md).
+
 ## [1.30.0] - 2026-12-16
 
 ### Fixed

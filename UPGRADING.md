@@ -1,5 +1,20 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.31.0
+
+Response field types live on the field declaration. `details_schema` stays the create and update input schema. No migration.
+
+1. Bump the host gem to `1.31.0`. Gemspec ranges stay the same.
+2. Declare each output type on `output_keys` or on the field. Use `type`, `items`, and `properties` for nested arrays and objects. Record serializers, the documentation catalog, and `RecordingStudioApi.lookup` read that declaration.
+3. Stop putting response types in `openapi` `details_schema` or in a field `openapi` hash. `details_schema` still types writable input, including `required` and `minLength`. A field that passes `openapi:` raises `ConfigurationError`.
+4. A children relationship lists output key names. Types come from the child type's declaration. A custom relationship declares types on its own `output_keys` hash.
+5. An output key with no type still warns, and still raises when `raise_on_untyped_output_fields` is true. That flag still defaults to true in the test environment and false otherwise.
+6. Domain gems check a real response with `assert_output_schema` from `RecordingStudioApi::TestHelpers`. Pass the recordable type and `:show`, `:index`, `:create`, or `:update`. Pass `count: true` for an index count.
+7. Compare [v1.30.0...v1.31.0](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.30.0...v1.31.0).
+
+If you are still on `1.30.0` or older, complete
+[Upgrading to 1.30.0](#upgrading-to-1300) first.
+
 ## Upgrading to 1.30.0
 
 Index lookup describes the list response, and untyped output fields are no longer strings. No migration.

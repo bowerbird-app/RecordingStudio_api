@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "output_schema_check"
+
 module RecordingStudioApi
   # Assertions for gems and hosts. Require it from the test helper:
   #
@@ -39,6 +41,34 @@ module RecordingStudioApi
         assert_equal value, returned[key.to_s], "details.#{key}"
       end
       error
+    end
+
+    # Checks the response JSON against the output schema for a recordable type and operation.
+    # operation is :show, :index, :create, or :update. Pass count: true for an index count.
+    def assert_output_schema(recordable_type, operation, count: false, api: :public, response: nil)
+      http_response = response || (respond_to?(:response) ? self.response : nil)
+      flunk "Pass the response to assert_output_schema" if http_response.nil?
+
+      body = JSON.parse(http_response.body)
+      looked_up = RecordingStudioApi.lookup(api: api, recordable_type: recordable_type, operation: operation)
+      schema = looked_up&.output_schema
+      flunk "No output schema for #{recordable_type} #{operation}" if schema.nil? || (schema.respond_to?(:empty?) && schema.empty?)
+
+      schema = index_output_branch(schema, count) if operation.to_sym == :index
+      OutputSchemaCheck.call(body, schema)
+      body
+    rescue OutputSchemaCheck::Mismatch => e
+      flunk e.message
+    end
+
+    private
+
+    def index_output_branch(schema, count)
+      branches = schema[:oneOf] || schema["oneOf"]
+      return schema unless branches
+
+      title = count ? "Count" : "Resource list"
+      branches.find { |branch| (branch[:title] || branch["title"]) == title } || schema
     end
   end
 end

@@ -95,7 +95,7 @@ module RecordingStudioApi
         def merge_serializer_output!(payload, values, registration)
           return if values.empty?
 
-          declared = Array(registration&.output_keys).map(&:to_s)
+          declared = registration ? registration.output_schema.keys : []
           relationships = registration ? registration.relationships.keys.map(&:to_s) : []
           fields = registration ? registration.fields.keys.map(&:to_s) : []
           invalid = values.keys & (RESERVED_KEYS + fields + relationships)
@@ -127,7 +127,7 @@ module RecordingStudioApi
           invalid = values.keys & RESERVED_KEYS
           raise ConfigurationError, "Relationship serializer emitted reserved keys: #{invalid.join(', ')}" if invalid.any?
 
-          undeclared = values.keys - definition.output_keys
+          undeclared = values.keys - definition.output_schema.keys
           raise ConfigurationError, "Relationship serializer emitted undeclared keys: #{undeclared.join(', ')}" if undeclared.any?
 
           collisions = values.keys & payload.keys.map(&:to_s)

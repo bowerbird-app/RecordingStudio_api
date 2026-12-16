@@ -32,7 +32,7 @@ class RecordableRegistrationTest < Minitest::Test
       recordable_type: "Page",
       serializer: Serializer,
       output_keys: %i[title body],
-      fields: { cover_image_url: { resolver: Resolver, include: :request, authorize: Resolver, openapi: { type: "string" } } },
+      fields: { cover_image_url: { resolver: Resolver, include: :request, authorize: Resolver, type: :string } },
       relationships: {
         images: {
           source: :children, child_type: "RecordingStudioAttachable::Attachment", many: true,
@@ -48,6 +48,7 @@ class RecordableRegistrationTest < Minitest::Test
     field = registration.fields.fetch("cover_image_url")
     assert_equal :request, field.include
     assert_equal Resolver, field.resolver
+    assert_equal "string", field.schema.fetch(:type)
     relationship = registration.relationships.fetch("images")
     assert_equal "RecordingStudioAttachable::Attachment", relationship.child_type
     assert relationship.many
@@ -60,15 +61,16 @@ class RecordableRegistrationTest < Minitest::Test
   def test_field_defaults_to_not_included_and_definitions_are_immutable
     registration = RecordingStudioApi::RecordableRegistration.new(
       recordable_type: "Page",
-      fields: { cover_image_url: { resolver: Resolver, openapi: { example: "cover.png" } } }
+      fields: { cover_image_url: { resolver: Resolver, type: :string, example: "cover.png" } }
     )
 
     field = registration.fields.fetch("cover_image_url")
     assert_equal false, field.include
     assert_predicate registration.fields, :frozen?
     assert_predicate field, :frozen?
-    assert_predicate field.openapi, :frozen?
-    assert_raises(FrozenError) { field.openapi[:example] = "other.png" }
+    assert_predicate field.schema, :frozen?
+    assert_equal "cover.png", field.schema.fetch(:example)
+    assert_raises(FrozenError) { field.schema[:example] = "other.png" }
   end
 
   def test_relationship_definitions_and_nested_metadata_are_immutable
@@ -116,7 +118,7 @@ class RecordableRegistrationTest < Minitest::Test
     assert_configuration_error("include") do
       RecordingStudioApi::RecordableRegistration.new(recordable_type: "Page", fields: { cover: { resolver: Resolver, include: :always } })
     end
-    assert_configuration_error("OpenAPI") do
+    assert_configuration_error("openapi") do
       RecordingStudioApi::RecordableRegistration.new(recordable_type: "Page", fields: { cover: { resolver: Resolver, openapi: :string } })
     end
     assert_configuration_error("authorize") do
@@ -388,6 +390,68 @@ class RecordableRegistrationTest < Minitest::Test
     assert_configuration_error("auto_capability_actions must be true or false") do
       RecordingStudioApi::RecordableRegistration.new(recordable_type: "Page", auto_capability_actions: :nope)
     end
+  end
+
+  def test_output_key_hash_is_the_type_declaration
+    registration = RecordingStudioApi::RecordableRegistration.new(
+      recordable_type: "PressKit",
+      serializer: Serializer,
+      output_keys: {
+        embargo: { type: :object, nullable: true, properties: { ends_at: { type: :string, format: "date-time", nullable: true } } },
+        cover: { type: :object, nullable: true, properties: { url: { type: :string } } },
+        sections: {
+          type: :array,
+          items: {
+            type: :object,
+            properties: {
+              kind: { type: :string },
+              items: { type: :array, items: { type: :object, properties: { body: { type: :string } } } },
+              quotes: {
+                type: :array,
+                items: { type: :object, properties: { text: { type: :string }, attribution: { type: :string } } }
+              }
+            }
+          }
+        }
+      }
+    )
+
+    sections = registration.output_schema_for("sections")
+    assert_equal %w[cover embargo sections], registration.output_keys.sort
+    assert_equal "array", sections.fetch(:type)
+    assert_equal "string", sections.dig(:items, :properties, :quotes, :items, :properties, :text, :type)
+    assert_equal true, registration.output_schema_for("embargo").fetch(:nullable)
+    refute registration.output_schema.key?("title")
+  end
+
+  def test_field_declaration_stores_nested_output_type
+    registration = RecordingStudioApi::RecordableRegistration.new(
+      recordable_type: "PressKit",
+      fields: {
+        sections: {
+          resolver: Resolver,
+          include: true,
+          type: :array,
+          items: { type: :object, properties: { kind: { type: :string } } }
+        }
+      }
+    )
+
+    schema = registration.fields.fetch("sections").schema
+    assert_equal "array", schema.fetch(:type)
+    assert_equal "string", schema.dig(:items, :properties, :kind, :type)
+  end
+
+  def test_registry_rejects_a_redefined_output_type
+    registry = RecordingStudioApi::RecordableRegistry.new
+    registry.register("Page", serializer: Serializer, output_keys: { title: { type: :string } })
+
+    assert_configuration_error("Output type for title") do
+      registry.register("Page", serializer: Serializer, output_keys: { title: { type: :integer } })
+    end
+
+    registry.register("Page", serializer: Serializer, output_keys: { title: { type: :string }, body: { type: :string } })
+    assert_equal "string", registry.fetch("Page").output_schema_for("body").fetch(:type)
   end
 
   private

@@ -1322,46 +1322,46 @@ module RecordingStudioApi
         registration = recordable_registration_for(recordable_type)
         return output_key_properties(recordable_type, output_keys, field_schemas) unless registration
 
-        details = recordable_details_schema(recordable_type)&.fetch(:properties, {}) || {}
-        keys = Array(output_keys || registration.output_keys)
-        properties = keys.each_with_object({}) do |key, output|
-          field = registration.fields[key.to_s] || registration.fields[key.to_sym]
-          output[key.to_sym] = field_schema_for(recordable_type, key, field, declared_field_schema(details, field_schemas, key))
+        keys = output_keys.nil? ? registration.output_keys : Array(output_keys)
+        properties = keys.to_h do |key|
+          [key.to_sym, output_property_schema(recordable_type, key, registration, field_schemas)]
         end
         return properties unless output_keys.nil?
 
         registration.fields.each do |name, field|
           next unless field.include == true
+          next if properties.key?(name.to_sym)
 
-          properties[name.to_sym] = field_schema_for(recordable_type, name, field, declared_field_schema(details, field_schemas, name))
+          properties[name.to_sym] = output_property_schema(recordable_type, name, registration, field_schemas, field: field)
         end
         properties
       end
 
       def output_key_properties(recordable_type, output_keys, field_schemas = {})
         Array(output_keys).index_with do |field_name|
-          declared_field_schema({}, field_schemas, field_name) || untyped_field_schema(recordable_type, field_name)
+          declared = lookup_schema(field_schemas, field_name)
+          copy_output_schema(declared) || untyped_field_schema(recordable_type, field_name)
         end
       end
 
-      def declared_field_schema(details, field_schemas, field_name)
-        details[field_name] || details[field_name.to_s] || details[field_name.to_sym] ||
-          field_schemas[field_name] || field_schemas[field_name.to_s] || field_schemas[field_name.to_sym]
+      def output_property_schema(recordable_type, key, registration, field_schemas, field: nil)
+        declared = lookup_schema(field_schemas, key)
+        declared = registration.output_schema_for(key) unless OutputField.typed?(declared)
+        field ||= registration.fields[key.to_s]
+        declared = field.schema if field && !OutputField.typed?(declared)
+        copy_output_schema(declared) || untyped_field_schema(recordable_type, key)
       end
 
-      def field_schema_for(recordable_type, field_name, field, fallback)
-        if field.respond_to?(:openapi)
-          field = field.openapi
-        elsif !field.is_a?(Hash)
-          return fallback || untyped_field_schema(recordable_type, field_name)
-        end
+      def lookup_schema(field_schemas, key)
+        return unless field_schemas.is_a?(Hash)
 
-        schema = field.fetch(:openapi, field).except(
-          :source, :method, :resolver, :value, :required, :description
-        )
-        schema[:type] = openapi_type_for(schema[:type]) if schema[:type].present?
-        schema[:description] ||= field[:description] if field[:description].present?
-        schema.presence || fallback || untyped_field_schema(recordable_type, field_name)
+        field_schemas[key] || field_schemas[key.to_s] || field_schemas[key.to_sym]
+      end
+
+      def copy_output_schema(schema)
+        return unless OutputField.typed?(schema)
+
+        schema.deep_dup
       end
 
       def untyped_field_schema(recordable_type, field_name)
@@ -1838,7 +1838,7 @@ module RecordingStudioApi
         recording_schema(
           relationship.child_type,
           output_keys: relationship.output_keys,
-          field_schemas: relationship_field_schemas(relationship)
+          field_schemas: relationship.output_schema
         )
       end
 
@@ -1846,23 +1846,13 @@ module RecordingStudioApi
         declared_relationship_schema(relationship) || relationship_recording_schema(relationship)
       end
 
-      # A full OpenAPI object replaces the record schema. details_schema only types output keys.
+      # A full OpenAPI object replaces the record schema. Output key types come from the field declaration.
       def declared_relationship_schema(relationship)
         schema = relationship.openapi
         return unless schema.is_a?(Hash) && schema.present?
         return if schema.except(:details_schema, "details_schema").empty?
 
         schema
-      end
-
-      def relationship_field_schemas(relationship)
-        details = relationship.openapi
-        return {} unless details.is_a?(Hash)
-
-        details = details[:details_schema] || details["details_schema"]
-        return {} unless details.is_a?(Hash)
-
-        details[:properties] || details["properties"] || {}
       end
     end
   end
