@@ -383,13 +383,8 @@ module RecordingStudioApi
         ) do
           with_recordable_registration(
             "Folder",
-            openapi: {
-              details_schema: {
-                properties: {
-                  name: { type: "string" }
-                }
-              }
-            }
+            serializer: ->(*) { { name: "Folder" } },
+            output_keys: { name: { type: :string } }
           ) do
             catalog = with_catalog_stubs(
               recordable_types: %w[Workspace Folder],
@@ -994,7 +989,7 @@ module RecordingStudioApi
         declarations_singleton.send(:define_method, :root_allowed?, original_root_allowed)
       end
 
-      def test_custom_relationship_output_key_uses_its_details_schema
+      def test_custom_relationship_output_key_uses_its_output_declaration
         previous = RecordingStudioApi.configuration.raise_on_untyped_output_fields
         relationship = {
           source: :custom, many: false, include: true, resolver: ->(*) {},
@@ -1013,9 +1008,7 @@ module RecordingStudioApi
           "Workspace",
           serializer: ->(*) { {} },
           relationships: {
-            featured_folder: relationship.merge(
-              openapi: { details_schema: { properties: { name: { type: "string" } } } }
-            )
+            featured_folder: relationship.merge(output_keys: { name: { type: :string } })
           }
         ) do
           RecordingStudioApi.configuration.raise_on_untyped_output_fields = true
@@ -1035,8 +1028,7 @@ module RecordingStudioApi
         with_recordable_registration(
           "Page",
           serializer: ->(*) { { title: "Page", label: "Label" } },
-          output_keys: %i[title label],
-          openapi: { details_schema: { properties: { label: { type: "string" } } } }
+          output_keys: { title: {}, label: { type: :string } }
         ) do
           RecordingStudioApi.configuration.raise_on_untyped_output_fields = false
           Rails.stub(:logger, logger) do

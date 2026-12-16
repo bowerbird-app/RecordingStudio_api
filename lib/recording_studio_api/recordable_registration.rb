@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "default_list_order"
+require_relative "output_field"
 require_relative "ui_widget_id"
 
 module RecordingStudioApi
@@ -15,76 +16,12 @@ module RecordingStudioApi
     FIELD_NAME_PATTERN = /\A[a-zA-Z_][a-zA-Z0-9_]*\z/
     RESERVED_RESPONSE_KEYS = %w[id type parent_id root_id created_at updated_at actions _meta].freeze
 
-    class FieldDefinition
-      attr_reader :resolver, :include, :authorize, :openapi
-
-      def initialize(resolver:, include:, authorize:, openapi:)
-        @resolver = resolver
-        @include = include
-        @authorize = authorize
-        @openapi = openapi
-        freeze
-      end
-
-      def ==(other)
-        other.is_a?(self.class) && to_h == other.to_h
-      end
-      alias eql? ==
-
-      def to_h
-        { resolver: resolver, include: include, authorize: authorize, openapi: openapi }.freeze
-      end
-
-      def [](key)
-        public_send(key)
-      end
-    end
-
-    class RelationshipDefinition
-      attr_reader :source, :child_type, :many, :include, :resolver, :serializer, :output_keys,
-                  :limit, :order, :endpoints, :authorize, :description, :openapi
-
-      def initialize(source:, child_type:, many:, include:, resolver:, serializer:, output_keys:, limit:, order:, endpoints:, authorize:, description:, openapi:)
-        @source = source
-        @child_type = child_type
-        @many = many
-        @include = include
-        @resolver = resolver
-        @serializer = serializer
-        @output_keys = output_keys
-        @limit = limit
-        @order = order
-        @endpoints = endpoints
-        @authorize = authorize
-        @description = description
-        @openapi = openapi
-        freeze
-      end
-
-      def ==(other)
-        other.is_a?(self.class) && to_h == other.to_h
-      end
-      alias eql? ==
-
-      def to_h
-        {
-          source: source, child_type: child_type, many: many, include: include, resolver: resolver,
-          serializer: serializer, output_keys: output_keys, limit: limit, order: order,
-          endpoints: endpoints, authorize: authorize, description: description, openapi: openapi
-        }.freeze
-      end
-
-      def [](key)
-        public_send(key)
-      end
-    end
-
     attr_reader :recordable_type, :public_name, :serializer, :output_keys, :fields, :openapi,
                 :sortable_attributes, :writable_attributes, :immutable_fields, :relationships,
                 :immutable_relationships, :operations, :operation_uis, :capability_actions, :auto_capability_actions, :metric_names,
                 :default_order, :sensitive_operations, :create_parent, :parent_resolver
 
-    def initialize(recordable_type:, serializer: nil, output_keys: nil, fields: nil, openapi: nil,
+    def initialize(recordable_type:, serializer: nil, output_keys: nil, output_schemas: nil, fields: nil, openapi: nil,
                    sortable_attributes: nil, writable_attributes: nil, immutable_fields: nil,
                    relationships: nil, immutable_relationships: nil, operations: nil, capability_actions: nil,
                    auto_capability_actions: nil, metrics: nil, operations_supplied: nil,
@@ -95,7 +32,7 @@ module RecordingStudioApi
       @recordable_type = recordable_type.to_s
       assign_public_name(public_name, public_name_supplied)
       @serializer = serializer
-      @output_keys = normalize_names(output_keys, "Output keys")
+      @output_keys, @output_schemas = OutputField.split(output_keys, output_schemas, recordable_type: @recordable_type) { |name| normalize_name(name, "Output keys") }
       @fields = normalize_fields(fields)
       @openapi = normalize_openapi(openapi)
       @sortable_attributes = normalize_names(sortable_attributes, "Sortable attributes").sort.freeze
@@ -258,10 +195,18 @@ module RecordingStudioApi
       (sortable_attributes | writable_attributes).map(&:to_s)
     end
 
+    def output_schema
+      output_keys.index_with { |name| output_schema_for(name) }.freeze
+    end
+
+    def output_schema_for(name)
+      @output_schemas[name.to_s]
+    end
+
     def as_json(*)
       {
         recordable_type: recordable_type, public_name: public_name,
-        serializer: serializer, output_keys: output_keys,
+        serializer: serializer, output_keys: output_keys, output_schemas: @output_schemas,
         fields: fields.transform_values(&:to_h), openapi: openapi, sortable_attributes: sortable_attributes,
         writable_attributes: writable_attributes, immutable_fields: immutable_fields,
         relationships: relationships.transform_values(&:to_h), immutable_relationships: immutable_relationships,
@@ -303,7 +248,8 @@ module RecordingStudioApi
         raise ConfigurationError, "Field #{field_name} must be a hash for #{recordable_type}" unless options.is_a?(Hash)
 
         normalized = symbolize_keys(options)
-        reject_unknown_options!(normalized, %i[resolver include authorize openapi], "Field #{field_name}")
+        schema = OutputField.from_field(normalized, label: "Field #{field_name} for #{recordable_type}")
+        reject_unknown_options!(normalized, %i[resolver include authorize] + OutputField::KEYS, "Field #{field_name}")
         resolver = normalized[:resolver]
         raise ConfigurationError, "Field #{field_name} resolver must respond to call for #{recordable_type}" unless resolver.respond_to?(:call)
 
@@ -311,7 +257,7 @@ module RecordingStudioApi
         authorize = normalized[:authorize]
         raise ConfigurationError, "Field #{field_name} authorize must respond to call for #{recordable_type}" if authorize && !authorize.respond_to?(:call)
 
-        fields[field_name] = FieldDefinition.new(resolver: resolver, include: include_policy, authorize: authorize, openapi: normalize_openapi(normalized[:openapi]))
+        fields[field_name] = FieldDefinition.new(resolver: resolver, include: include_policy, authorize: authorize, schema: schema)
       end.freeze
     end
 
@@ -343,7 +289,9 @@ module RecordingStudioApi
           raise ConfigurationError, "Relationship #{relationship_name} serializer must respond to call for #{recordable_type}"
         end
 
-        output_keys = normalize_names(normalized[:output_keys], "Relationship #{relationship_name} output keys")
+        output_keys, output_schemas = OutputField.split(normalized[:output_keys], nil, recordable_type: recordable_type) do |name|
+          normalize_name(name, "Relationship #{relationship_name} output keys")
+        end
         raise ConfigurationError, "Relationship #{relationship_name} output_keys are required for #{recordable_type}" if output_keys.empty?
 
         validate_reserved_names!(output_keys, "Relationship #{relationship_name} output keys")
@@ -358,8 +306,8 @@ module RecordingStudioApi
 
         relationships[relationship_name] = RelationshipDefinition.new(
           source: source, child_type: child_type, many: many, include: include_policy, resolver: resolver,
-          serializer: serializer, output_keys: output_keys, limit: limit, order: order, endpoints: endpoints,
-          authorize: authorize, description: description, openapi: normalize_openapi(normalized[:openapi])
+          serializer: serializer, output: output_keys.index_with { |name| output_schemas[name] }.freeze, limit: limit, order: order,
+          endpoints: endpoints, authorize: authorize, description: description, openapi: normalize_openapi(normalized[:openapi])
         )
       end.freeze
     end
@@ -563,3 +511,6 @@ module RecordingStudioApi
     end
   end
 end
+
+require_relative "recordable_registration/field_definition"
+require_relative "recordable_registration/relationship_definition"

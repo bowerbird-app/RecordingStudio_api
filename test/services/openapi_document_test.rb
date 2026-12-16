@@ -907,7 +907,7 @@ module RecordingStudioApi
             serializer: ->(*) { { name: "Owner" } }, output_keys: %i[name]
           }
         }
-        fields = { title: { resolver: ->(*) { "Title" }, include: true, openapi: { type: :string } } }
+        fields = { title: { resolver: ->(*) { "Title" }, include: true, type: :string } }
 
         with_recordable_registration("Page", serializer: ->(*) { { slug: "page" } }, output_keys: %i[slug], fields: fields, relationships: relationships, openapi: {}) do
           document = with_recordable_types(%w[Page Folder]) { OpenapiDocument.call }
@@ -1118,6 +1118,8 @@ module RecordingStudioApi
         operations.recordable_registry.register(
           "Folder",
           operations: %i[index],
+          serializer: ->(*) { { name: "Inbox" } },
+          output_keys: { name: { type: :string } },
           openapi: { details_schema: { properties: { name: { type: "string" } } } }
         )
 
@@ -1141,19 +1143,10 @@ module RecordingStudioApi
         with_recordable_registration(
           "Page",
           serializer: ->(*) { { role: "view" } },
-          output_keys: %i[role],
-          openapi: {
-            details_schema: {
-              type: "object",
-              properties: {
-                role: {
-                  type: "string",
-                  enum: %w[view edit admin],
-                  example: "view"
-                }
-              }
-            }
-          }
+          output_keys: {
+            role: { type: :string, enum: %w[view edit admin], example: "view" }
+          },
+          openapi: {}
         ) do
           document = with_recordable_types(["Page"]) { OpenapiDocument.call }
           role_schema = document
