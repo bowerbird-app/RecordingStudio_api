@@ -177,7 +177,14 @@ module RecordingStudioApi
             "Page" => []
           }
         ) do
-          DocumentationCatalog.call
+          built = DocumentationCatalog.call
+          page_section = built.fetch(:resources).find { |section| section.fetch(:resource) == "pages" }
+          index_endpoint = page_section.fetch(:endpoints).find do |endpoint|
+            endpoint.fetch(:path) == "/recording_studio_api/api/v1/pages"
+          end
+          schema = index_endpoint.dig(:openapi, :responses, "200", :content, "application/json", :schema)
+          assert_equal DocumentationCatalog.index_output_schema("Page", filter_meta: true), schema
+          built
         end
 
         page_section = catalog.fetch(:resources).find { |section| section.fetch(:resource) == "pages" }
@@ -987,6 +994,64 @@ module RecordingStudioApi
         declarations_singleton.send(:define_method, :root_allowed?, original_root_allowed)
       end
 
+      def test_untyped_output_field_has_no_type_and_warns
+        previous = RecordingStudioApi.configuration.raise_on_untyped_output_fields
+        warnings = []
+        logger = Object.new
+        logger.define_singleton_method(:warn) { |message| warnings << message }
+
+        with_recordable_registration(
+          "Page",
+          serializer: ->(*) { { title: "Page", label: "Label" } },
+          output_keys: %i[title label],
+          openapi: { details_schema: { properties: { label: { type: "string" } } } }
+        ) do
+          RecordingStudioApi.configuration.raise_on_untyped_output_fields = false
+          Rails.stub(:logger, logger) do
+            registered = DocumentationCatalog.recording_schema("Page")
+            missing = DocumentationCatalog.new.recording_schema("MissingType", output_keys: [:notes])
+
+            title = registered.fetch(:properties).fetch(:title)
+            label = registered.fetch(:properties).fetch(:label)
+            notes = missing.fetch(:properties).fetch(:notes)
+            refute title.key?(:type)
+            refute notes.key?(:type)
+            assert_equal "string", label.fetch(:type)
+            assert_equal "This field is untyped.", title.fetch(:description)
+            assert_equal "This field is untyped.", notes.fetch(:description)
+          end
+
+          assert_includes warnings, "[RecordingStudioApi] Page title is an untyped output field"
+          assert_includes warnings, "[RecordingStudioApi] MissingType notes is an untyped output field"
+          refute_includes warnings.join, "label"
+        end
+      ensure
+        RecordingStudioApi.configuration.raise_on_untyped_output_fields = previous
+      end
+
+      def test_untyped_output_field_raises_when_configured
+        previous = RecordingStudioApi.configuration.raise_on_untyped_output_fields
+        with_recordable_registration(
+          "Page",
+          serializer: ->(*) { { title: "Page" } },
+          output_keys: %i[title],
+          openapi: {}
+        ) do
+          RecordingStudioApi.configuration.raise_on_untyped_output_fields = true
+          registered = assert_raises(RecordingStudioApi::ConfigurationError) do
+            DocumentationCatalog.recording_schema("Page")
+          end
+          missing = assert_raises(RecordingStudioApi::ConfigurationError) do
+            DocumentationCatalog.new.recording_schema("MissingType", output_keys: [:notes])
+          end
+
+          assert_equal "Page title is an untyped output field", registered.message
+          assert_equal "MissingType notes is an untyped output field", missing.message
+        end
+      ensure
+        RecordingStudioApi.configuration.raise_on_untyped_output_fields = previous
+      end
+
       def with_recordable_registration(
         recordable_type,
         serializer: nil,
@@ -999,6 +1064,8 @@ module RecordingStudioApi
         writable_attributes: nil,
         sortable_attributes: nil
       )
+        previous_raise = RecordingStudioApi.configuration.raise_on_untyped_output_fields
+        RecordingStudioApi.configuration.raise_on_untyped_output_fields = false
         registry = RecordingStudioApi.configuration.recordable_registry
         registrations = registry.instance_variable_get(:@registrations)
         existing = registrations[recordable_type]
@@ -1020,6 +1087,7 @@ module RecordingStudioApi
         yield
       ensure
         existing ? registrations[recordable_type] = existing : registrations.delete(recordable_type)
+        RecordingStudioApi.configuration.raise_on_untyped_output_fields = previous_raise
       end
     end
   end

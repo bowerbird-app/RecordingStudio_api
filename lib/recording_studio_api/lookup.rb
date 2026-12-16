@@ -77,7 +77,7 @@ module RecordingStudioApi
       Result.new(
         handler: handler,
         input_contract: dup_payload(type_operation_input_contract(registration, operation)),
-        output_schema: dup_payload(Services::DocumentationCatalog.recording_schema(@recordable_type, api: @api)),
+        output_schema: dup_payload(type_operation_output_schema(operation)),
         sensitive: registration.sensitive_operation?(operation, api: @api),
         apis: apis_for { |api| type_operation_on?(api, operation) }
       )
@@ -111,6 +111,12 @@ module RecordingStudioApi
         sensitive: endpoint.sensitive,
         apis: apis_for { |api| RecordingStudioApi.registered_endpoint(@endpoint, api: api) }
       )
+    end
+
+    def type_operation_output_schema(operation)
+      return Services::DocumentationCatalog.index_output_schema(@recordable_type, api: @api, filter_meta: true) if operation == :index
+
+      Services::DocumentationCatalog.recording_schema(@recordable_type, api: @api)
     end
 
     def type_operation_on?(api, operation)

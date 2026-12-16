@@ -38,6 +38,7 @@ module RecordingStudioApi
                   :documentation_enabled,
                   :documentation_access,
                   :documentation_layout_name,
+                  :raise_on_untyped_output_fields,
                   :pagination_default_limit,
                   :pagination_max_limit,
                   :rate_limit_oauth_enabled,
@@ -117,6 +118,7 @@ module RecordingStudioApi
       @documentation_enabled = false
       @documentation_access = nil
       @documentation_layout_name = nil
+      @raise_on_untyped_output_fields = defined?(Rails) && Rails.respond_to?(:env) && Rails.env.test?
       @layout_name = nil
       @layout = nil
       @pagination_default_limit = 50
@@ -188,6 +190,7 @@ module RecordingStudioApi
         documentation_enabled: documentation_enabled,
         documentation_access: documentation_access.respond_to?(:call) ? :callable : documentation_access,
         documentation_layout_name: documentation_layout_name,
+        raise_on_untyped_output_fields: raise_on_untyped_output_fields,
         layout_name: layout_name,
         layout: exported_layout,
         pagination_default_limit: pagination_default_limit,

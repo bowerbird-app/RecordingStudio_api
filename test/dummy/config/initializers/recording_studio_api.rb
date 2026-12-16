@@ -48,6 +48,14 @@ RecordingStudioApi.register_recordable_type_api(
   operations: %i[index show],
   serializer: ->(recordable, **) { { name: recordable.name } },
   output_keys: %i[name],
+  openapi: {
+    details_schema: {
+      type: "object",
+      properties: {
+        name: { type: "string" }
+      }
+    }
+  }
 )
 
 RecordingStudioApi.register_recordable_type_api(
@@ -171,7 +179,15 @@ RecordingStudioApi.register_recordable_type_api(
   "Page",
   operations: %i[index show],
   serializer: ->(recordable, **) { { title: recordable.title } },
-  output_keys: %i[title]
+  output_keys: %i[title],
+  openapi: {
+    details_schema: {
+      type: "object",
+      properties: {
+        title: { type: "string" }
+      }
+    }
+  }
 )
 
 RecordingStudioApi.register_recordable_type_api(

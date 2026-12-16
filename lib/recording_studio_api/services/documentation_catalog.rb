@@ -36,6 +36,15 @@ module RecordingStudioApi
           new(api: api).recording_schema(recordable_type)
         end
 
+        def index_output_schema(recordable_type, api: :public, item_schema: nil, filter_meta: false, resource_name: nil)
+          new(api: api).index_output_schema(
+            recordable_type,
+            item_schema: item_schema,
+            filter_meta: filter_meta,
+            resource_name: resource_name
+          )
+        end
+
         def attributes_schema_for(recordable_type, mutable: false, api: :public)
           new(api: api).attributes_schema_for(recordable_type, mutable: mutable)
         end
@@ -937,7 +946,28 @@ module RecordingStudioApi
 
       def resource_list_responses(resource_name, recordable_type, docs_resource_name, item_schema: nil,
                                   relationship_examples: {}, filter_meta: false)
-        resource_type = resource_name.to_s.singularize
+        {
+          "200" => {
+            description: "List #{docs_resource_name} visible in scope.",
+            content: {
+              "application/json" => {
+                schema: index_output_schema(
+                  recordable_type,
+                  item_schema: item_schema,
+                  filter_meta: filter_meta,
+                  resource_name: resource_name
+                ),
+                examples: relationship_examples.merge(
+                  count: { summary: "count=true", value: { total_count: 2 } }
+                )
+              }
+            }
+          }
+        }
+      end
+
+      def index_output_schema(recordable_type, item_schema: nil, filter_meta: false, resource_name: nil)
+        resource_name ||= RecordingStudioApi.resource_name_for(recordable_type)
         meta_properties = {
           limit: { type: "integer", minimum: 1 },
           sort: { type: "string", example: "created_at" },
@@ -968,47 +998,37 @@ module RecordingStudioApi
           meta_example[:filter] = {}
         end
 
-        list_schema = {
-          title: "Resource list",
-          type: "object",
-          properties: {
-            resource: { type: "string" },
-            type: { type: "string", example: resource_type },
-            records: {
-              type: "array",
-              items: item_schema || recording_schema(recordable_type)
-            },
-            meta: {
-              type: "object",
-              properties: meta_properties,
-              example: meta_example,
-              required: %w[limit sort order has_more next_pagination_token]
-            }
-          },
-          required: %w[resource type records meta]
-        }
-        count_schema = {
-          title: "Count",
-          type: "object",
-          properties: {
-            total_count: { type: "integer", minimum: 0 }
-          },
-          required: ["total_count"],
-          additionalProperties: false
-        }
-
         {
-          "200" => {
-            description: "List #{docs_resource_name} visible in scope.",
-            content: {
-              "application/json" => {
-                schema: { oneOf: [list_schema, count_schema] },
-                examples: relationship_examples.merge(
-                  count: { summary: "count=true", value: { total_count: 2 } }
-                )
-              }
+          oneOf: [
+            {
+              title: "Resource list",
+              type: "object",
+              properties: {
+                resource: { type: "string" },
+                type: { type: "string", example: resource_name.to_s.singularize },
+                records: {
+                  type: "array",
+                  items: item_schema || recording_schema(recordable_type)
+                },
+                meta: {
+                  type: "object",
+                  properties: meta_properties,
+                  example: meta_example,
+                  required: %w[limit sort order has_more next_pagination_token]
+                }
+              },
+              required: %w[resource type records meta]
+            },
+            {
+              title: "Count",
+              type: "object",
+              properties: {
+                total_count: { type: "integer", minimum: 0 }
+              },
+              required: ["total_count"],
+              additionalProperties: false
             }
-          }
+          ]
         }
       end
 
@@ -1296,34 +1316,37 @@ module RecordingStudioApi
         }
       end
       public :recording_schema
+      public :index_output_schema
 
       def field_properties_for(recordable_type, output_keys: nil)
         registration = recordable_registration_for(recordable_type)
-        return output_key_properties(output_keys) unless registration
+        return output_key_properties(recordable_type, output_keys) unless registration
 
         details = recordable_details_schema(recordable_type)&.fetch(:properties, {}) || {}
         keys = Array(output_keys || registration.output_keys)
         properties = keys.each_with_object({}) do |key, output|
           field = registration.fields[key.to_s] || registration.fields[key.to_sym]
-          output[key.to_sym] = field_schema_for(field, details[key] || details[key.to_sym])
+          output[key.to_sym] = field_schema_for(recordable_type, key, field, details[key] || details[key.to_sym])
         end
         return properties unless output_keys.nil?
 
         registration.fields.each do |name, field|
-          properties[name.to_sym] = field_schema_for(field, details[name] || details[name.to_sym]) if field.include == true
+          next unless field.include == true
+
+          properties[name.to_sym] = field_schema_for(recordable_type, name, field, details[name] || details[name.to_sym])
         end
         properties
       end
 
-      def output_key_properties(output_keys)
-        Array(output_keys).index_with { { type: "string" } }
+      def output_key_properties(recordable_type, output_keys)
+        Array(output_keys).index_with { |field_name| untyped_field_schema(recordable_type, field_name) }
       end
 
-      def field_schema_for(field, fallback)
+      def field_schema_for(recordable_type, field_name, field, fallback)
         if field.respond_to?(:openapi)
           field = field.openapi
         elsif !field.is_a?(Hash)
-          return fallback || { type: "string" }
+          return fallback || untyped_field_schema(recordable_type, field_name)
         end
 
         schema = field.fetch(:openapi, field).except(
@@ -1331,7 +1354,15 @@ module RecordingStudioApi
         )
         schema[:type] = openapi_type_for(schema[:type]) if schema[:type].present?
         schema[:description] ||= field[:description] if field[:description].present?
-        schema.presence || fallback || { type: "string" }
+        schema.presence || fallback || untyped_field_schema(recordable_type, field_name)
+      end
+
+      def untyped_field_schema(recordable_type, field_name)
+        detail = "#{recordable_type.presence || 'unknown'} #{field_name} is an untyped output field"
+        raise RecordingStudioApi::ConfigurationError, detail if RecordingStudioApi.configuration.raise_on_untyped_output_fields
+
+        Rails.logger&.warn("[RecordingStudioApi] #{detail}")
+        { description: "This field is untyped." }
       end
 
       def relationship_properties_for(recordable_type)

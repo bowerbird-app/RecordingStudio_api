@@ -706,6 +706,10 @@ Pass `returns: :record` on `register_capability_action` or `register_endpoint` w
 
 Omit `returns:` and lookup stays `{ type: "object" }`. A named endpoint stays `{ type: "object" }` in the catalog and in OpenAPI until it opts in. A capability action uses the record schema in the catalog and in OpenAPI when it does not set a 200 schema. A 200 schema inside `openapi:` is copied into the catalog and OpenAPI as written. Record fields are not merged into it. Lookup uses that declared schema. The JSON body does not change.
 
+Index lookup uses the list schema. The response is `{ resource, type, records, meta }`, or `{ total_count }` when `count=true`. `meta` requires `limit`, `sort`, `order`, `has_more`, and `next_pagination_token`. REST docs use the same schema. Show, create, update, and destroy stay one record.
+
+An output field with no type in `fields` `openapi` and no `details_schema` entry is untyped. The schema has no `type` and the description `This field is untyped.` The gem warns with the recordable type and the field name. `config.raise_on_untyped_output_fields` raises `ConfigurationError` instead. It defaults to true in the test environment and false otherwise. Declare the type on `details_schema` or the field `openapi`.
+
 An endpoint that passes `returns: :record` must also pass `recordable_type:`. Any other `returns:` value raises `ConfigurationError` at registration.
 
 Member actions require `:edit` by default. A host can override an action's role without replacing its handler:
