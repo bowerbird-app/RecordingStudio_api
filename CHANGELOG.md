@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Index lookup output schema is the list response or the count. The list is `{ resource, type, records, meta }`. `count=true` is `{ total_count }`. `meta` requires `limit`, `sort`, `order`, `has_more`, and `next_pagination_token`. Show, create, update, and destroy stay the record schema. REST docs use the same builder.
-- An output field with no declared type is no longer documented as a string. The schema has no `type` and the description `This field is untyped.` Building that schema warns with the recordable type and the field name.
+- An output field with no declared type is no longer documented as a string. The schema has no `type` and the description `This field is untyped.` Building that schema warns with the recordable type and the field name. A custom relationship declares those types on its `openapi` `details_schema`.
 
 ### Added
 - `config.raise_on_untyped_output_fields`. When true, an untyped output field raises `ConfigurationError` instead of warning. The default is true in the test environment and false otherwise.

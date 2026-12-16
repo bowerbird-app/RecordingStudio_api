@@ -994,6 +994,38 @@ module RecordingStudioApi
         declarations_singleton.send(:define_method, :root_allowed?, original_root_allowed)
       end
 
+      def test_custom_relationship_output_key_uses_its_details_schema
+        previous = RecordingStudioApi.configuration.raise_on_untyped_output_fields
+        relationship = {
+          source: :custom, many: false, include: true, resolver: ->(*) {},
+          serializer: ->(*) { { name: "Folder" } }, output_keys: %i[name]
+        }
+
+        with_recordable_registration("Workspace", serializer: ->(*) { {} }, relationships: { featured_folder: relationship }) do
+          RecordingStudioApi.configuration.raise_on_untyped_output_fields = true
+          error = assert_raises(RecordingStudioApi::ConfigurationError) do
+            DocumentationCatalog.recording_schema("Workspace")
+          end
+          assert_equal "unknown name is an untyped output field", error.message
+        end
+
+        with_recordable_registration(
+          "Workspace",
+          serializer: ->(*) { {} },
+          relationships: {
+            featured_folder: relationship.merge(
+              openapi: { details_schema: { properties: { name: { type: "string" } } } }
+            )
+          }
+        ) do
+          RecordingStudioApi.configuration.raise_on_untyped_output_fields = true
+          name = DocumentationCatalog.recording_schema("Workspace").dig(:properties, :featured_folder, :allOf, 0, :properties, :name)
+          assert_equal "string", name.fetch(:type)
+        end
+      ensure
+        RecordingStudioApi.configuration.raise_on_untyped_output_fields = previous
+      end
+
       def test_untyped_output_field_has_no_type_and_warns
         previous = RecordingStudioApi.configuration.raise_on_untyped_output_fields
         warnings = []

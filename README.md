@@ -708,7 +708,7 @@ Omit `returns:` and lookup stays `{ type: "object" }`. A named endpoint stays `{
 
 Index lookup uses the list schema. The response is `{ resource, type, records, meta }`, or `{ total_count }` when `count=true`. `meta` requires `limit`, `sort`, `order`, `has_more`, and `next_pagination_token`. REST docs use the same schema. Show, create, update, and destroy stay one record.
 
-An output field with no type in `fields` `openapi` and no `details_schema` entry is untyped. The schema has no `type` and the description `This field is untyped.` The gem warns with the recordable type and the field name. `config.raise_on_untyped_output_fields` raises `ConfigurationError` instead. It defaults to true in the test environment and false otherwise. Declare the type on `details_schema` or the field `openapi`.
+An output field with no type in `fields` `openapi` and no `details_schema` entry is untyped. The schema has no `type` and the description `This field is untyped.` The gem warns with the recordable type and the field name. `config.raise_on_untyped_output_fields` raises `ConfigurationError` instead. It defaults to true in the test environment and false otherwise. Declare the type on `details_schema` or the field `openapi`. A custom relationship has no child type, so declare its output keys on that relationship's `openapi` `details_schema`.
 
 An endpoint that passes `returns: :record` must also pass `recordable_type:`. Any other `returns:` value raises `ConfigurationError` at registration.
 

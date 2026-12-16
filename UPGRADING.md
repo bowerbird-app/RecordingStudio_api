@@ -7,7 +7,7 @@ Index lookup describes the list response, and untyped output fields are no longe
 1. Bump the host gem to `1.30.0`. Gemspec ranges stay the same.
 2. `RecordingStudioApi.lookup(recordable_type:, operation: :index)` returns a schema with `oneOf`. One branch is `{ resource, type, records, meta }`. The other is `{ total_count }` for `count=true`. `meta` requires `limit`, `sort`, `order`, `has_more`, and `next_pagination_token`. `total_count`, `filter`, and `q` stay optional properties. Show, create, update, and destroy still use the record schema.
 3. REST docs use that same schema. A resource index includes `meta.filter` and `meta.q`. A nested child index does not.
-4. An output field with no type in field `openapi` and no `details_schema` entry is untyped. Its schema has no `type` and the description `This field is untyped.` The gem logs a warning that names the recordable type and the field.
+4. An output field with no type in field `openapi` and no `details_schema` entry is untyped. Its schema has no `type` and the description `This field is untyped.` The gem logs a warning that names the recordable type and the field. A custom relationship has no child type. Declare its output keys on the relationship `openapi` `details_schema`, or the same warning applies.
 5. `config.raise_on_untyped_output_fields` raises `ConfigurationError` instead of warning. It defaults to true when `Rails.env.test?` and false otherwise. Declare the type, or set the flag false, when a test should keep building the schema.
 6. Compare [v1.29.0...v1.30.0](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.29.0...v1.30.0).
 

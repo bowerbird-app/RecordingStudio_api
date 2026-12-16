@@ -98,7 +98,15 @@ RecordingStudioApi.register_recordable_type_api(
       end,
       serializer: ->(folder, **) { { name: folder.name } },
       output_keys: %i[name],
-      description: "The first Folder directly inside this workspace."
+      description: "The first Folder directly inside this workspace.",
+      openapi: {
+        details_schema: {
+          type: "object",
+          properties: {
+            name: { type: "string" }
+          }
+        }
+      }
     }
   },
   openapi: {
