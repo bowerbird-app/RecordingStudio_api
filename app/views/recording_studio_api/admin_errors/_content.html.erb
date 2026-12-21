@@ -1,6 +1,6 @@
 <turbo-frame id="admin-api-errors-chart-frame">
   <%= form_with(
-    url: RecordingStudioApi.admin_errors_path(controller: self, **admin_errors_filter_form_params),
+    url: RecordingStudioApi.admin_errors_path(controller: self),
     method: :get,
     class: "mb-4",
     data: {

@@ -78,7 +78,6 @@ module RecordingStudioApi
     def load_table_data
       @requests_table_base_url = RecordingStudioApi.admin_requests_path(
         controller: self,
-        close_url: params[:close_url],
         range: params[:range],
         start_date: @requests_chart_start_date&.iso8601,
         end_date: @requests_chart_end_date&.iso8601,
@@ -244,7 +243,7 @@ module RecordingStudioApi
     end
 
     def admin_requests_filter_form_params
-      page_nav_close_param.merge(sort: @sort, direction: @direction)
+      { sort: @sort, direction: @direction }
     end
     helper_method :admin_requests_filter_form_params
 

@@ -195,17 +195,15 @@ module RecordingStudioApi
       end
 
       def requests_chart_link_params
-        page_nav_close_param.merge(
-          request.query_parameters.slice(
-            "root_recording_id",
-            "recording_id",
-            "parent_recording_id",
-            "include_children",
-            "api_client_id",
-            "start_date",
-            "end_date",
-            "status"
-          )
+        request.query_parameters.slice(
+          "root_recording_id",
+          "recording_id",
+          "parent_recording_id",
+          "include_children",
+          "api_client_id",
+          "start_date",
+          "end_date",
+          "status"
         )
       end
 
@@ -214,7 +212,7 @@ module RecordingStudioApi
       end
 
       def requests_chart_back_params
-        requests_chart_link_params.except(:close_url).merge(page_nav_close_param)
+        requests_chart_link_params
       end
 
       def resolved_page

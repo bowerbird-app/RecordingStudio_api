@@ -1,5 +1,5 @@
 <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
-  <% flat_pack_page_nav(round: true, style: :default, anchor_href: page_nav_close_url, anchor_tooltip: "Close") %>
+  <% flat_pack_page_nav(round: true, style: :default) %>
 
   <% content_for :title, "Create API key" %>
 
@@ -16,7 +16,7 @@
     <% end %>
   <% end %>
 
-  <%= form_with url: api_clients_path(page_nav_close_param), scope: :api_client, method: :post, class: "space-y-6" do |form| %>
+  <%= form_with url: api_clients_path, scope: :api_client, method: :post, class: "space-y-6" do |form| %>
     <%= render 'form_fields',
       form: form,
       form_values: @form_values,

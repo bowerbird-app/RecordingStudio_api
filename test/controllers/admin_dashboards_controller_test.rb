@@ -228,12 +228,13 @@ class AdminDashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_select %(turbo-frame#admin-api-requests-last-24-hours-frame[src*="group_by=hour"]), count: 1
     assert_select %(turbo-frame#admin-api-requests-last-30-days-frame[src*="/recording_studio_api/admin_api/requests"]), count: 1
     assert_select %(turbo-frame#admin-api-requests-last-30-days-frame[src*="dashboard_embed=1"]), count: 1
-    assert_select %(a[href="#{admin_api_settings_path(close_url: admin_api_dashboard_path)}"]), text: "Settings", count: 2
-    assert_select %(a[href="#{admin_api_rate_limiting_path(close_url: admin_api_dashboard_path)}"]), text: "Rate limiting", count: 2
-    assert_select %(a[href="#{admin_api_logs_path(close_url: admin_api_dashboard_path)}"]), text: "Logs", count: 2
-    assert_select %(a[href="#{admin_api_requests_path(close_url: admin_api_dashboard_path, range: 'last_24_hours', group_by: 'hour')}"]), text: "Full screen", count: 1
-    assert_select %(a[href="#{admin_api_requests_path(close_url: admin_api_dashboard_path, start_date: 29.days.ago.to_date.iso8601, end_date: Date.current.iso8601, group_by: 'day')}"]), text: "Full screen", count: 1
-    assert_select %(a[href="#{admin_api_errors_path(close_url: admin_api_dashboard_path, start_date: 29.days.ago.to_date.iso8601, end_date: Date.current.iso8601)}"]), text: "Full screen", count: 1
+    assert_select %(nav.flat-pack-page-nav a[aria-label="Close"]), count: 0
+    assert_select %(a[href="#{admin_api_settings_path}"]), text: "Settings", count: 2
+    assert_select %(a[href="#{admin_api_rate_limiting_path}"]), text: "Rate limiting", count: 2
+    assert_select %(a[href="#{admin_api_logs_path}"]), text: "Logs", count: 2
+    assert_select %(a[href="#{admin_api_requests_path(range: 'last_24_hours', group_by: 'hour')}"]), text: "Full screen", count: 1
+    assert_select %(a[href="#{admin_api_requests_path(start_date: 29.days.ago.to_date.iso8601, end_date: Date.current.iso8601, group_by: 'day')}"]), text: "Full screen", count: 1
+    assert_select %(a[href="#{admin_api_errors_path(start_date: 29.days.ago.to_date.iso8601, end_date: Date.current.iso8601)}"]), text: "Full screen", count: 1
     assert_not_includes response.body, "Admin API views start here"
     assert_not_includes response.body, "Section key"
   end
@@ -301,18 +302,18 @@ class AdminDashboardsControllerTest < ActionDispatch::IntegrationTest
     assert_select %(a[href="#{admin_api_path}"]), minimum: 1
   end
 
-  test "requests filter form preserves close url when opened from dashboard" do
-    get admin_api_requests_path(close_url: admin_api_path)
+  test "requests filter form does not carry a close url" do
+    get admin_api_requests_path
 
     assert_response :success
-    assert_includes response.body, "close_url=%2Fadmin%2Fapi"
+    assert_select %(nav.flat-pack-page-nav a[aria-label="Close"]), count: 0
+    assert_not_includes response.body, "close_url="
   end
 
   test "dashboard frame request renders compact requests chart from admin requests controller" do
     get admin_api_requests_path(
       dashboard_embed: "1",
       show_summary: "1",
-      close_url: admin_api_path,
       range: "last_24_hours",
       group_by: "hour"
     ), headers: { "Turbo-Frame" => "admin-api-requests-last-24-hours-frame" }
@@ -414,7 +415,7 @@ class AdminDashboardsControllerTest < ActionDispatch::IntegrationTest
       api_access: { enabled: "0" }
     }
 
-    assert_redirected_to admin_api_settings_path(close_url: admin_api_path)
+    assert_redirected_to admin_api_settings_path
     assert_equal false, RecordingStudioApi::ApiSetting.find_by!(key: "api").api_access_enabled
   end
 
@@ -429,7 +430,7 @@ class AdminDashboardsControllerTest < ActionDispatch::IntegrationTest
       }
     }
 
-    assert_redirected_to admin_api_settings_path(close_url: admin_api_path)
+    assert_redirected_to admin_api_settings_path
     setting = RecordingStudioApi::ApiSetting.find_by!(key: "api")
     assert_equal true, setting.runtime_overrides_hash.fetch("api_request_logging_enabled")
     assert_equal 7200, setting.runtime_overrides_hash.fetch("credential_ttl_seconds")
@@ -450,7 +451,7 @@ class AdminDashboardsControllerTest < ActionDispatch::IntegrationTest
       }
     }
 
-    assert_redirected_to admin_api_rate_limiting_path(close_url: admin_api_path)
+    assert_redirected_to admin_api_rate_limiting_path
     policy = RecordingStudioApi::ApiRuntimePolicy.for(:public)
     assert policy.rate_limit_api_enabled
     assert_equal 50, policy.rate_limit_api_read_requests

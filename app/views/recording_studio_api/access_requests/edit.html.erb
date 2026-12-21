@@ -1,9 +1,9 @@
 <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
   <% content_for :title, "Edit API key" %>
-  <% flat_pack_page_nav(round: true, style: :default, anchor_href: page_nav_close_url, anchor_tooltip: "Close") %>
+  <% flat_pack_page_nav(round: true, style: :default) %>
   <% if @latest_credential&.revoked_at.nil? %>
-    <% register_page_nav "Rotate key", rotate_api_client_path(@api_client, page_nav_close_param), role: :secondary, aria: {label: "Create a new secret and api key"}, data: { turbo_method: :post, turbo_confirm: "Rotate this API key? This will revoke the current key." } %>
-    <% register_page_nav "Revoke", revoke_api_client_path(@api_client, page_nav_close_param), role: :destructive, data: { turbo_method: :post, turbo_confirm: "Revoke this API key?" } %>
+    <% register_page_nav "Rotate key", rotate_api_client_path(@api_client), role: :secondary, aria: {label: "Create a new secret and api key"}, data: { turbo_method: :post, turbo_confirm: "Rotate this API key? This will revoke the current key." } %>
+    <% register_page_nav "Revoke", revoke_api_client_path(@api_client), role: :destructive, data: { turbo_method: :post, turbo_confirm: "Revoke this API key?" } %>
   <% end %>
 
   <% if @errors.any? %>
@@ -19,7 +19,7 @@
     <% end %>
   <% end %>
 
-  <%= form_with url: api_client_path(@api_client, page_nav_close_param), scope: :api_client, method: :patch, class: "space-y-6" do |form| %>
+  <%= form_with url: api_client_path(@api_client), scope: :api_client, method: :patch, class: "space-y-6" do |form| %>
     <%= render 'form_fields',
       form: form,
       form_values: @form_values,

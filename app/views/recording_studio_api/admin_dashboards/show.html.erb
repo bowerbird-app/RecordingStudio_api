@@ -1,9 +1,9 @@
 <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
   <% content_for :title, @admin_api.name %>
   <% content_for :subtitle, "Manage API access" %>
-  <% register_page_nav "Settings", RecordingStudioApi.admin_settings_path(controller: self, close_url: request.fullpath), role: :secondary %>
-  <% register_page_nav "Rate limiting", RecordingStudioApi.admin_rate_limiting_path(controller: self, close_url: request.fullpath), role: :secondary %>
-  <% register_page_nav "Logs", RecordingStudioApi.admin_logs_path(controller: self, close_url: request.fullpath), role: :secondary %>
+  <% register_page_nav "Settings", RecordingStudioApi.admin_settings_path(controller: self), role: :secondary %>
+  <% register_page_nav "Rate limiting", RecordingStudioApi.admin_rate_limiting_path(controller: self), role: :secondary %>
+  <% register_page_nav "Logs", RecordingStudioApi.admin_logs_path(controller: self), role: :secondary %>
 
   <%= render FlatPack::Grid::Component.new(cols: 2, class: "items-start gap-6") do %>
     <%= render FlatPack::Card::Component.new(background: :default, class: "h-full") do %>
@@ -26,7 +26,6 @@
           id="admin-api-requests-last-24-hours-frame"
           src="<%= RecordingStudioApi.admin_requests_path(
             controller: self,
-            close_url: request.fullpath,
             dashboard_embed: "1",
             show_summary: "1",
             range: "last_24_hours",
@@ -57,7 +56,6 @@
           id="admin-api-requests-last-30-days-frame"
           src="<%= RecordingStudioApi.admin_requests_path(
             controller: self,
-            close_url: request.fullpath,
             dashboard_embed: "1",
             start_date: 29.days.ago.to_date.iso8601,
             end_date: Date.current.iso8601

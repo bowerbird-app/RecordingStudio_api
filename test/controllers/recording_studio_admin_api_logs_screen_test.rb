@@ -118,7 +118,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
     styles = buttons.map { |el| el["data-fp-style"].to_s }
     assert styles.all? { |style| style == "ghost" }, "expected ghost data-fp-style on each of: #{styles.inspect}"
 
-    get "/api/sections/api/widgets/widgets.recording_studio_api.requests_last_four_weeks", params: { anchor_url: "/" }
+    get "/api/sections/api/widgets/widgets.recording_studio_api.requests_last_four_weeks"
 
     assert_response :success
     assert_includes response.body, "API requests"
@@ -128,7 +128,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "/api/screens/api_requests"
     assert_includes response.body, "group_by=day"
 
-    get "/api/sections/api/widgets/widgets.recording_studio_api.most_used_keys", params: { anchor_url: "/" }
+    get "/api/sections/api/widgets/widgets.recording_studio_api.most_used_keys"
 
     assert_response :success
     assert_includes response.body, "Most used keys"
@@ -150,19 +150,19 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
     assert_select %(nav.flat-pack-page-nav a[href="/api"]), count: 1
     refute_includes response.body, "return_to=%2Fadmin"
 
-    get "/recording_studio_api/api_clients/#{api_client.id}/edit", params: { anchor_url: "/", close_url: "/api/screens/api_keys" }
+    get "/recording_studio_api/api_clients/#{api_client.id}/edit"
 
     assert_response :success
     assert_includes response.body, 'data-recording-studio-default-layout="true"'
     refute_includes response.body, 'data-controller="flat-pack--sidebar-layout"'
     assert_includes response.body, "Edit API key"
-    assert_select %(nav.flat-pack-page-nav a[href="/"][aria-label="Close"]), count: 1
+    assert_select %(nav.flat-pack-page-nav a[aria-label="Close"]), count: 0
 
     get "/api/screens/api_keys/table"
 
     assert_response :success
     assert_includes response.body, "Workspace API key"
-    api_client_href = "/recording_studio_api/api_clients/#{api_client.id}?close_url=%2Fapi%2Fscreens%2Fapi_keys"
+    api_client_href = "/recording_studio_api/api_clients/#{api_client.id}"
     assert_select %(a[href="#{api_client_href}"][data-turbo-frame="_top"]), text: "Workspace API key", count: 1
     assert_includes response.body, rotated_credential.oauth_client_id
     assert_includes response.body, "Active"
@@ -273,15 +273,16 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
       remote_ip: "10.42.0.22"
     )
 
-    get "/admin/api", params: { anchor_url: "/" }
+    get "/admin/api"
 
     assert_response :success
     assert_includes response.body, "Admin API"
     assert_includes response.body, "Monitor and administer API access across the site."
-    assert_includes response.body, "/admin/api/screens/admin_api_requests?anchor_url=%2F"
-    assert_includes response.body, "/admin/api/screens/admin_api_failing_endpoints?anchor_url=%2F"
-    assert_includes response.body, "/admin/api/screens/admin_api_performance?anchor_url=%2F"
-    assert_includes response.body, "/recording_studio_api/admin_api/settings?anchor_url=%2F"
+    assert_includes response.body, "/admin/api/screens/admin_api_requests"
+    assert_includes response.body, "/admin/api/screens/admin_api_failing_endpoints"
+    assert_includes response.body, "/admin/api/screens/admin_api_performance"
+    assert_includes response.body, "/recording_studio_api/admin_api/settings"
+    refute_includes response.body, "anchor_url="
     assert_includes response.body, "widgets.recording_studio_api.admin.api_keys_expiring_soon"
     assert_includes response.body, "widgets.recording_studio_api.admin.api_keys_stale"
     assert_includes response.body, "widgets.recording_studio_api.admin.requests_last_four_weeks"
@@ -299,7 +300,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
     assert_equal "ghost", api_requests_link["data-fp-style"].to_s
     assert_not_equal "primary", api_requests_link["data-fp-style"].to_s
 
-    get "/admin/api/sections/admin_api/widgets/widgets.recording_studio_api.admin.requests_last_four_weeks", params: { anchor_url: "/" }
+    get "/admin/api/sections/admin_api/widgets/widgets.recording_studio_api.admin.requests_last_four_weeks"
 
     assert_response :success
     assert_includes response.body, "API requests"
@@ -308,7 +309,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "flat-pack--chart"
     assert_includes response.body, "area"
     assert_includes response.body, "/admin/api/screens/admin_api_requests"
-    assert_includes response.body, "anchor_url=%2F"
+    refute_includes response.body, "anchor_url="
     assert_includes response.body, "group_by=day"
     assert_includes response.body, "7"
 
@@ -732,7 +733,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Second site credential"
     assert_includes response.body, first_payload.fetch(:credential).oauth_client_id
     assert_includes response.body, second_payload.fetch(:credential).oauth_client_id
-    revoke_path = "/recording_studio_api/admin_api/credentials/#{first_payload.fetch(:credential).id}/revoke?close_url=%2Fadmin%2Fapi%2Fscreens%2Fadmin_api_credentials"
+    revoke_path = "/recording_studio_api/admin_api/credentials/#{first_payload.fetch(:credential).id}/revoke"
     assert_select %(a[href="#{revoke_path}"][data-turbo-method="post"][data-turbo-confirm="Revoke this API credential? This cannot be undone."]), text: "Revoke", count: 1
 
     get "/admin/api/screens/admin_api_credentials/table", params: {
@@ -753,9 +754,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "First site credential"
     assert_includes response.body, "Second site credential"
 
-    post "/recording_studio_api/admin_api/credentials/#{first_payload.fetch(:credential).id}/revoke", params: {
-      close_url: "/admin/api/screens/admin_api_credentials"
-    }
+    post "/recording_studio_api/admin_api/credentials/#{first_payload.fetch(:credential).id}/revoke"
 
     assert_redirected_to "/admin/api/screens/admin_api_credentials"
     assert_not_nil first_payload.fetch(:credential).reload.revoked_at
@@ -852,9 +851,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Protected site credential"
     refute_includes response.body, "Revoke"
 
-    post "/recording_studio_api/admin_api/credentials/#{credential.id}/revoke", params: {
-      close_url: "/admin/api/screens/admin_api_credentials"
-    }
+    post "/recording_studio_api/admin_api/credentials/#{credential.id}/revoke"
 
     assert_response :forbidden
     assert_nil credential.reload.revoked_at
@@ -1048,8 +1045,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
       expiring_count = RecordingStudioApi::Admin::ApiKeyHealthWidgets.listed_count(widget_context, "expiring_soon")
       stale_count = RecordingStudioApi::Admin::ApiKeyHealthWidgets.listed_count(widget_context, "stale")
 
-      get "/admin/api/sections/admin_api/widgets/widgets.recording_studio_api.admin.api_keys_expiring_soon",
-          params: { anchor_url: "/" }
+      get "/admin/api/sections/admin_api/widgets/widgets.recording_studio_api.admin.api_keys_expiring_soon"
 
       assert_response :success
       assert_includes response.body, "Expiring soon"
@@ -1058,8 +1054,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "health=expiring_soon"
       assert_includes response.body, expiring_count.to_s
 
-      get "/admin/api/sections/admin_api/widgets/widgets.recording_studio_api.admin.api_keys_stale",
-          params: { anchor_url: "/" }
+      get "/admin/api/sections/admin_api/widgets/widgets.recording_studio_api.admin.api_keys_stale"
 
       assert_response :success
       assert_includes response.body, "Stale keys"
@@ -1133,7 +1128,8 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
     get "/"
 
     assert_response :success
-    assert_includes response.body, "/api?anchor_url=%2F"
+    assert_select %(a[href="/api"]), minimum: 1
+    refute_includes response.body, "anchor_url="
     refute_includes response.body, "root_recording_id=#{workspace_root_recording.id}"
   end
 

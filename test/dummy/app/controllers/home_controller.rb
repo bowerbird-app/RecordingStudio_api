@@ -23,7 +23,7 @@ class HomeController < ApplicationController
   end
 
   def api_admin_path
-    ["/api", { anchor_url: root_path }.to_query].join("?")
+    recording_studio_admin_api_path
   end
 
   def recordings

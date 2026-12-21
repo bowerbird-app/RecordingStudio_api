@@ -41,7 +41,7 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_select "html[data-theme='rounded']", count: 1
     assert_select "body[data-recording-studio-default-layout='true']", count: 1
     assert_select "[data-controller='recording-studio-root-switchable--root-switch-dropdown']", count: 0
-    assert_select %(a[href="/api?anchor_url=%2F"]), text: "API settings", count: 2
+    assert_select %(a[href="/api"]), text: "API settings", count: 2
     assert_select %(a[href="/docs/scalar/v1/test-credential"]), text: "Create API test token", count: 2
     assert_not_includes response.body, "API keys"
     assert_not_includes response.body, "Child access recording"
@@ -68,7 +68,7 @@ class HomeControllerTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Recording Studio API demo"
     assert_select "#public-api h2", text: "Public API", count: 1
     assert_select %(a[href="#public-api"][aria-label="Copy link to Public API"]), count: 1
-    assert_select %(a[href="/admin/api?anchor_url=%2F"]), text: "Public API Admin dashboard", count: 1
+    assert_select %(a[href="/admin/api"]), text: "Public API Admin dashboard", count: 1
     assert_select %(a[href="/docs/scalar"]), text: "Public API docs", count: 1
     assert_select %(a[href="/docs/scalar/v1/test-credential"]), text: "Create API test token", count: 1
     assert_select "#operations-api h2", text: "Operations API", count: 1

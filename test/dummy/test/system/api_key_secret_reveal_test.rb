@@ -23,14 +23,12 @@ class ApiKeySecretRevealTest < ApplicationSystemTestCase
 
     assert_current_path %r{/recording_studio_api/api_clients/new}
     assert_text "Name"
-    assert_includes current_url, "close_url="
-    assert_includes current_url, "api_keys"
-    assert_return_to_controller_connected
+    assert_no_selector "a[aria-label='Close']"
     fill_in "Name", with: "Browser key"
     click_button "Create"
 
     assert_text "Copy secret"
-    assert_selector "a[aria-label='Close']"
+    assert_no_selector "a[aria-label='Close']"
     created_secret = secret_field.value.to_s.strip
     assert created_secret.present?
     assert_secret_is_a_readonly_copy_field
@@ -43,7 +41,7 @@ class ApiKeySecretRevealTest < ApplicationSystemTestCase
     assert_secret_scrubbed
     refute_further_copy_of(created_secret)
     refute_includes current_url, created_secret
-    click_button "Finish"
+    click_link "Finish"
 
     assert_text "API keys"
     refute_includes page.text, created_secret
@@ -61,7 +59,7 @@ class ApiKeySecretRevealTest < ApplicationSystemTestCase
 
     assert_text "API key rotated"
     assert_text "New client secret"
-    assert_selector "a[aria-label='Close']"
+    assert_no_selector "a[aria-label='Close']"
     rotated_secret = secret_field.value.to_s.strip
     assert rotated_secret.present?
     refute_equal created_secret, rotated_secret
@@ -87,19 +85,6 @@ class ApiKeySecretRevealTest < ApplicationSystemTestCase
   end
 
   private
-
-  def assert_return_to_controller_connected
-    assert_selector "[data-controller~='flat-pack--return-to']"
-    connected = page.evaluate_script(<<~JS)
-      (function() {
-        var el = document.querySelector("[data-controller~='flat-pack--return-to']")
-        var app = window.Stimulus
-        if (!window.Turbo || !app || !el) return false
-        return !!app.getControllerForElementAndIdentifier(el, "flat-pack--return-to")
-      })()
-    JS
-    assert connected, "Flatpack return-to did not connect. Turbo is on, so this path must load that controller."
-  end
 
   def secret_field
     find("input[data-secret-reveal-target='secret']")

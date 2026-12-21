@@ -22,7 +22,6 @@ module RecordingStudioApi
       @visible_limit = @page * PER_PAGE
       @table_base_url = RecordingStudioApi.admin_logs_path(
         controller: self,
-        close_url: params[:close_url],
         page: @page,
         start_date: @logs_start_date&.iso8601,
         end_date: @logs_end_date&.iso8601
@@ -44,7 +43,6 @@ module RecordingStudioApi
           page: @page,
           sort: @sort,
           direction: @direction,
-          close_url: params[:close_url],
           start_date: @logs_start_date&.iso8601,
           end_date: @logs_end_date&.iso8601
         ), status: :see_other
@@ -143,10 +141,9 @@ module RecordingStudioApi
 
     def admin_logs_filter_form_params
       {
-        close_url: params[:close_url],
         sort: @sort,
         direction: @direction
-      }.compact
+      }
     end
     helper_method :admin_logs_filter_form_params
   end

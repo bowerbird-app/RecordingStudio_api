@@ -32,9 +32,7 @@ module RecordingStudioApi
            text: "Create API credential",
            url: lambda { |context|
              context.controller.recording_studio_api.new_api_client_path(
-               root_recording_id: context.root_recording&.id,
-               close_url: admin_screen_url(context, "admin_api_credentials"),
-               anchor_url: context.params[:anchor_url] || context.params["anchor_url"]
+               root_recording_id: context.root_recording&.id
              )
            },
            style: :primary,
@@ -63,10 +61,7 @@ module RecordingStudioApi
       end
 
       def self.api_settings_url(context)
-        RecordingStudioApi.admin_settings_path(
-          controller: context.controller,
-          anchor_url: context.params[:anchor_url] || context.params["anchor_url"]
-        )
+        RecordingStudioApi.admin_settings_path(controller: context.controller)
       end
     end
   end

@@ -119,9 +119,7 @@ module RecordingStudioApi
                url: lambda { |row, context|
                  context.controller.recording_studio_api.admin_revoke_credential_path(
                    row.id,
-                   **RecordingStudioApi::Admin::ApiContext.query_params(row.api_name),
-                   anchor_url: context.params[:anchor_url] || context.params["anchor_url"],
-                   close_url: NavigationUrlHelpers.admin_screen_url(context, "admin_api_credentials")
+                   **RecordingStudioApi::Admin::ApiContext.query_params(row.api_name)
                  )
                }
       end

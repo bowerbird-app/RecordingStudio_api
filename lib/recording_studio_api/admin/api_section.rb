@@ -12,9 +12,7 @@ module RecordingStudioApi
            text: "Create API key",
            url: lambda { |context|
              context.controller.recording_studio_api.new_api_client_path(
-               root_recording_id: context.root_recording&.id,
-               close_url: NavigationUrlHelpers.admin_screen_url(context, "api_keys"),
-               anchor_url: context.params[:anchor_url] || context.params["anchor_url"]
+               root_recording_id: context.root_recording&.id
              )
            },
            style: :primary,

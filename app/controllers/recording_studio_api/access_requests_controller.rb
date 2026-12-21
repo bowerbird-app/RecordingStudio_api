@@ -73,7 +73,7 @@ module RecordingStudioApi
           prevent_secret_response_storage!
           render :create, status: :created
         else
-          redirect_to api_client_path(@api_client, page_nav_close_param), notice: "API access updated."
+          redirect_to api_client_path(@api_client), notice: "API access updated."
         end
         return
       end
@@ -87,7 +87,7 @@ module RecordingStudioApi
 
       @latest_credential.revoke! if @latest_credential.revoked_at.nil?
 
-      redirect_to api_client_path(@api_client, page_nav_close_param), notice: "API key revoked."
+      redirect_to api_client_path(@api_client), notice: "API key revoked."
     end
 
     def rotate
@@ -100,7 +100,7 @@ module RecordingStudioApi
       )
 
       if result.failure?
-        redirect_to api_client_path(@api_client, page_nav_close_param), alert: result.error
+        redirect_to api_client_path(@api_client), alert: result.error
         return
       end
 

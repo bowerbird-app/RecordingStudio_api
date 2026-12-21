@@ -1,5 +1,15 @@
 # Upgrading RecordingStudioApi
 
+## Unreleased
+
+Browser screens no longer take a close or anchor URL. No migration.
+
+1. Stop appending `anchor_url` or `close_url` to API key screens, admin screens, and forms. Page nav no longer renders a Close control from those parameters.
+2. Finish after creating a key opens the API keys screen for the Admin surface whose root section matches that API. When that surface is not mounted, Finish opens the engine key list.
+3. Finish after rotating a key opens that key.
+4. Revoking an admin credential returns to the credentials screen for that API. When the Admin surface is not mounted, it returns to the admin dashboard.
+5. JSON API routes, authentication, and payloads are unchanged.
+
 ## Upgrading to 1.31.0
 
 Response field types live on the field declaration. `details_schema` stays the create and update input schema. No migration.

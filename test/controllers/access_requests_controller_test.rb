@@ -40,7 +40,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     get "/recording_studio_api/api_clients/new"
 
     assert_response :success
-    assert_select %(nav.flat-pack-page-nav a[href="/"][aria-label="Close"]), count: 1
+    assert_select %(nav.flat-pack-page-nav a[aria-label="Close"]), count: 0
     assert_select "button", text: "Cancel", count: 0
     assert_includes response.body, "Create API key"
     assert_includes response.body, "Create"
@@ -129,7 +129,8 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_response :created
     assert_secret_response_not_stored
     assert_secret_reveal_scrubber_present
-    assert_select %(nav.flat-pack-page-nav a[href="/"][aria-label="Close"]), count: 1
+    assert_select %(nav.flat-pack-page-nav a[aria-label="Close"]), count: 0
+    assert_select %(a[href="/api/screens/api_keys"]), text: "Finish"
     assert_includes response.body, "Copy secret"
     assert_includes response.body, "This is only shown once. Use it to access the API."
     assert_includes response.body, "Finish"
@@ -203,7 +204,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     }
 
     assert_response :success
-    assert_select %(nav.flat-pack-page-nav a[href="/workspace"][aria-label="Close"]), count: 1
+    assert_select %(nav.flat-pack-page-nav a[aria-label="Close"]), count: 0
     assert_includes response.body, "API keys"
     assert_not_includes response.body, "Most used keys"
     assert_not_includes response.body, "Total API keys"
@@ -220,9 +221,9 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Workspace"
     assert_includes response.body, nested_api_client.name
     assert_includes response.body, "Nested Folder"
-    assert_select %(a[href="/recording_studio_api/api_clients/requests_chart?close_url=%2Fworkspace&root_recording_id=#{@workspace_root_recording.id}"]), text: "Full screen", count: 1
-    assert_select %(a[href="/recording_studio_api/api_clients/#{direct_api_client.id}?close_url=%2Fworkspace"]), text: direct_api_client.name
-    assert_select %(a[href="/recording_studio_api/api_clients/#{nested_api_client.id}?close_url=%2Fworkspace"]), text: nested_api_client.name
+    assert_select %(a[href="/recording_studio_api/api_clients/requests_chart?root_recording_id=#{@workspace_root_recording.id}"]), text: "Full screen", count: 1
+    assert_select %(a[href="/recording_studio_api/api_clients/#{direct_api_client.id}"]), text: direct_api_client.name
+    assert_select %(a[href="/recording_studio_api/api_clients/#{nested_api_client.id}"]), text: nested_api_client.name
     assert_match(/(\d+\s+(minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years)\s+ago|In\s+\d+\s+(minute|minutes|hour|hours|day|days|week|weeks|month|months|year|years))/, response.body)
     assert_includes response.body, %(datetime="#{direct_expires_at.iso8601}")
     expected_day_labels = (6.days.ago.to_date..Date.current).map { |day| day.strftime("%a") }
@@ -258,7 +259,8 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_select %(input[type="hidden"][name="api_client_id"]), count: 1
     assert_select %(button[data-action="flat-pack--select#toggle"]), minimum: 1
     assert_select %(select[name="status"] option[value=""]:not([disabled])), text: "All statuses", count: 1
-    assert_select %(nav.flat-pack-page-nav a[href="/workspace"][aria-label="Close"]), count: 1
+    assert_select %(nav.flat-pack-page-nav a[aria-label="Close"]), count: 0
+    assert_select %(nav.flat-pack-page-nav a[aria-label="Back"][href="/recording_studio_api/api_clients?root_recording_id=#{@workspace_root_recording.id}"]), count: 1
   end
 
   test "requests chart filters series by date range status and api key within the scoped recordings" do
@@ -384,12 +386,35 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "page=3"
   end
 
-  test "page nav falls back to the default close url when close url is unsafe" do
+  test "finish uses the engine key list when the admin surface is not mounted" do
+    surfaces = RecordingStudioAdmin.configuration.surfaces
+    original_surfaces = surfaces.dup
+    surfaces.clear
+
+    post "/recording_studio_api/api_clients", params: {
+      api_client: {
+        access_point_recording_id: @workspace_root_recording.id,
+        role: "admin",
+        api_client_name: "Standalone finish client",
+        expires_at: ""
+      }
+    }
+
+    assert_response :created
+    assert_select %(a[href="/recording_studio_api/api_clients"]), text: "Finish"
+  ensure
+    surfaces&.replace(original_surfaces) if defined?(original_surfaces) && original_surfaces
+  end
+
+  test "page nav does not render a close link or an outside url" do
     get "/recording_studio_api/api_clients/new", params: { close_url: "https://example.com/escape" }
 
     assert_response :success
     assert_select "nav.flat-pack-page-nav", count: 1
-    assert_not_includes response.body, "https://example.com/escape"
+    assert_select %(nav.flat-pack-page-nav a[aria-label="Close"]), count: 0
+    assert_select "a[href*='example.com']", count: 0
+    assert_select "a[href*='close_url']", count: 0
+    assert_select "input[name='close_url']", count: 0
   end
 
   test "view-only access can see api access but cannot change it" do
@@ -595,7 +620,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_select "h1", text: "API keys", count: 1
     assert_includes response.body, "No API access given yet"
     assert_includes response.body, "Create API access from the demo home page to populate this list."
-    assert_select %(a[href="/recording_studio_api/api_clients/new?close_url=%2F"]), text: "New", count: 2
+    assert_select %(a[href="/recording_studio_api/api_clients/new"]), text: "New", count: 2
   end
 
   test "a manager of two workspaces sees and revokes only the current workspace's keys" do
@@ -662,7 +687,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     get "/recording_studio_api/api_clients/#{api_client.id}"
 
     assert_response :success
-    assert_select %(nav.flat-pack-page-nav a[href="/"][aria-label="Close"]), count: 1
+    assert_select %(nav.flat-pack-page-nav a[aria-label="Close"]), count: 0
     assert_includes response.body, "Details API client"
     assert_includes response.body, "API key"
     assert_includes response.body, oauth_client_id
@@ -679,13 +704,13 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_select %(a[href="#machine-token-health"][data-flat-pack--section-title-anchor-target="link"]), count: 0
     assert_select %(div#oauth2-activity[data-controller="flat-pack--section-title-anchor"]), count: 0
     assert_select %(a[href="#oauth2-activity"][data-flat-pack--section-title-anchor-target="link"]), count: 0
-    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/edit?close_url=%2F"]), text: "Edit"
-    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/tokens?close_url=%2F"]), count: 0
-    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/log?close_url=%2F"]), count: 0
+    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/edit"]), text: "Edit"
+    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/tokens"]), count: 0
+    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/log"]), count: 0
     assert_not_includes response.body, "Create a new secret and api key"
     assert_not_includes response.body, "Rotated keys"
-    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/rotate?close_url=%2F"]), count: 0
-    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/revoke?close_url=%2F"]), count: 0
+    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/rotate"]), count: 0
+    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/revoke"]), count: 0
     assert_not_includes response.body, "Back to API access list"
     assert_not_includes response.body, "Back to demo"
   end
@@ -704,6 +729,8 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "This secret is only shown once. Update any integrations that still use the revoked key."
     assert_includes response.body, "New API key"
     assert_includes response.body, "Finish"
+    assert_select %(nav.flat-pack-page-nav a[aria-label="Close"]), count: 0
+    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}"]), text: "Finish"
     assert_select %(input[readonly][name="client_id"][id="client-id"]), count: 1
     assert_select %(input[name="client_id"][data-secret-reveal-target]), count: 0
 
@@ -746,7 +773,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
 
     post "/recording_studio_api/api_clients/#{api_client.id}/revoke"
 
-    assert_redirected_to "/recording_studio_api/api_clients/#{api_client.id}?close_url=%2F"
+    assert_redirected_to "/recording_studio_api/api_clients/#{api_client.id}"
     assert_not_nil latest_credential.reload.revoked_at
 
     get "/recording_studio_api/api_clients/#{api_client.id}"
@@ -754,7 +781,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     # badge removed per design; ensure status shows Revoked and revoke link is gone
     assert_includes response.body, "Revoked"
-    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/revoke?close_url=%2F"]), count: 0
+    assert_select %(a[href="/recording_studio_api/api_clients/#{api_client.id}/revoke"]), count: 0
   end
 
   test "index shows revoked and expired credentials in the expires column" do
@@ -890,16 +917,16 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Save changes"
     assert_includes response.body, "Create a new secret and api key"
     assert_api_key_form_column
-    rotate_href = "/recording_studio_api/api_clients/#{api_client.id}/rotate?close_url=%2F"
-    revoke_href = "/recording_studio_api/api_clients/#{api_client.id}/revoke?close_url=%2F"
+    rotate_href = "/recording_studio_api/api_clients/#{api_client.id}/rotate"
+    revoke_href = "/recording_studio_api/api_clients/#{api_client.id}/revoke"
     assert_select %(header .fp-button-group-menu__row a[href="#{rotate_href}"][data-turbo-method="post"][data-turbo-confirm="Rotate this API key? This will revoke the current key."]), text: "Rotate key", count: 1
     assert_select %(header .fp-button-group-menu__panel a[href="#{rotate_href}"][data-turbo-method="post"][data-turbo-confirm="Rotate this API key? This will revoke the current key."]), text: "Rotate key", count: 1
     assert_select %(header .fp-button-group-menu__row a[href="#{revoke_href}"][data-turbo-method="post"][data-turbo-confirm="Revoke this API key?"]), text: "Revoke", count: 1
     assert_select %(header .fp-button-group-menu__panel a[href="#{revoke_href}"][data-turbo-method="post"][data-turbo-confirm="Revoke this API key?"]), text: "Revoke", count: 1
     assert_select %([data-api-key-form-column="1"] a), text: "Rotate key", count: 0
     assert_select %([data-api-key-form-column="1"] a), text: "Revoke", count: 0
-    assert_select %(nav.flat-pack-page-nav a[href="/"][aria-label="Close"]), count: 1
-    assert_select %(form[action="/recording_studio_api/api_clients/#{api_client.id}?close_url=%2F"]), count: 1
+    assert_select %(nav.flat-pack-page-nav a[aria-label="Close"]), count: 0
+    assert_select %(form[action="/recording_studio_api/api_clients/#{api_client.id}"]), count: 1
 
     api_client.credentials.max_by(&:created_at).revoke!
     get "/recording_studio_api/api_clients/#{api_client.id}/edit"
@@ -990,7 +1017,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
       }
     end
 
-    assert_redirected_to "/recording_studio_api/api_clients/#{api_client.id}?close_url=%2F"
+    assert_redirected_to "/recording_studio_api/api_clients/#{api_client.id}"
     assert_equal "edit", access_recording.reload.recordable.role
     event = access_recording.events(actions: "updated").first
     assert_equal @user, event.actor
@@ -1310,7 +1337,7 @@ class AccessRequestsControllerTest < ActionDispatch::IntegrationTest
       }
     }
 
-    assert_redirected_to "/recording_studio_api/api_clients/#{api_client.id}?close_url=%2F"
+    assert_redirected_to "/recording_studio_api/api_clients/#{api_client.id}"
 
     assert_equal "Renamed API client", api_client.reload.name
     assert_in_delta new_expires_at.to_i, latest_credential.reload.expires_at.to_i, 60
