@@ -24,6 +24,16 @@ module RecordingStudioApi
         around_action :log_api_request
       end
 
+      def process_action(...)
+        unhandled_error = nil
+        super
+      rescue StandardError => error
+        unhandled_error = error
+        raise
+      ensure
+        notify_admin_server_error(unhandled_error)
+      end
+
       private
 
       def log_api_request
@@ -36,17 +46,16 @@ module RecordingStudioApi
         raised_error = error
         raise
       ensure
-        notify_admin_server_error(raised_error)
         write_request_log(started_at, monotonic_start, raised_error)
       end
 
-      def notify_admin_server_error(raised_error)
+      def notify_admin_server_error(unhandled_error)
         RecordingStudioApi::AdminErrorNotification.call(
           api_key: notification_api_key,
           request_method: request.request_method,
           request_path: request.path,
-          status_code: response&.status || (raised_error ? 500 : nil),
-          error_class: raised_error&.class&.name
+          status_code: unhandled_error ? 500 : response&.status,
+          error_class: unhandled_error&.class&.name
         )
       rescue StandardError => error
         Rails.logger.warn("[RecordingStudioApi] admin error notification failed: #{error.class}: #{error.message}")

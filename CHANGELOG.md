@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.33.0] - 2026-12-22
 
 ### Added
-- Admin error notifications for API 5xx responses and unhandled exceptions. The engine registers `:api_server_error` when Recording Studio Notifications `0.32.0` or newer is loaded, then calls `RecordingStudioNotifications.notify_admin`. Sends stay on when request logging is off. `admin_error_notifications_enabled` defaults to true. The emergency API switch 503 does not notify. Repeat failures share a 15-minute UTC idempotency key. The click-through URL uses `RecordingStudioAdmin.screen_path`.
+- Admin error notifications for API 5xx responses and unhandled exceptions. The engine registers `:api_server_error` when Recording Studio Notifications `0.32.0` or newer is loaded, then calls `RecordingStudioNotifications.notify_admin`. Sends stay on when request logging is off. `admin_error_notifications_enabled` defaults to true. Handled 4xx exceptions do not notify. Unhandled exceptions report status 500. The emergency API switch 503 does not notify. Repeat failures share a 15-minute UTC idempotency key. The click-through URL uses `RecordingStudioAdmin.screen_path`.
 
 ### Changed
 - Development and dummy Gemfiles pin Admin `~> 2.34` / `v2.34.0`, Notifications `~> 0.32` / `v0.32.0`, Orderable `~> 0.12` / `v0.12.4`, and FlatPack `~> 0.5` / `v0.5.26`. Admin and Notifications stay optional. A loaded Admin older than `2.34.0` raises. A loaded Notifications older than `0.32.0` raises. Admin mounts no longer take `root_section`. API section pages live at `/sections/:key` under each mount.

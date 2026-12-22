@@ -33,10 +33,12 @@ class AdminErrorNotificationRequestTest < ActionDispatch::IntegrationTest
     assert_response :internal_server_error
     assert_equal 1, @calls.length
     assert_equal :api_server_error, @calls.first.fetch(:notification_type)
+    assert_equal "500", @calls.first.fetch(:params).fetch(:status)
+    assert_equal 500, @calls.first.fetch(:metadata).fetch(:status_code)
     assert_nil @calls.first.fetch(:metadata)[:error_class]
   end
 
-  test "notifies admins of an unhandled exception" do
+  test "notifies admins of an unhandled exception with status 500" do
     RecordingStudioApi.configuration.api_request_logging_enabled = false
     register_raising_endpoint!
 
@@ -48,6 +50,57 @@ class AdminErrorNotificationRequestTest < ActionDispatch::IntegrationTest
 
     assert_equal 1, @calls.length
     assert_equal "RuntimeError", @calls.first.fetch(:metadata).fetch(:error_class)
+    assert_equal "500", @calls.first.fetch(:params).fetch(:status)
+    assert_equal 500, @calls.first.fetch(:metadata).fetch(:status_code)
+  end
+
+  test "does not notify admins of a handled 401 authentication error" do
+    capture_notify_admin do
+      get "/recording_studio_api/api/v1/pages", headers: { "Authorization" => "Bearer invalid-token" }
+    end
+
+    assert_response :unauthorized
+    assert_empty @calls
+  end
+
+  test "does not notify admins of a handled 403 authorization error" do
+    view_root, view_access = create_access_recording_for(user: create_user, role: :view)
+    view_folder = RecordingStudio::Recording.create!(
+      recordable: Folder.create!(name: "View only"),
+      parent_recording: view_root
+    )
+    view_headers = {
+      "Authorization" => "Bearer #{issue_oauth_access_token_for(access_recording: view_access, name: 'View notify')}"
+    }
+
+    capture_notify_admin do
+      patch "/recording_studio_api/api/v1/folders/#{view_folder.id}",
+            params: { name: "Blocked" },
+            headers: view_headers,
+            as: :json
+    end
+
+    assert_response :forbidden
+    assert_empty @calls
+  end
+
+  test "does not notify admins of a handled 404 not found error" do
+    capture_notify_admin do
+      get "/recording_studio_api/api/v1/pages/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+          headers: authorization_headers
+    end
+
+    assert_response :not_found
+    assert_empty @calls
+  end
+
+  test "does not notify admins of a handled 422 input error" do
+    capture_notify_admin do
+      get "/recording_studio_api/api/v1/pages", params: { order: "sideways" }, headers: authorization_headers
+    end
+
+    assert_response :unprocessable_entity
+    assert_empty @calls
   end
 
   test "does not notify admins of the emergency API switch 503" do
