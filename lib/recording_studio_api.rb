@@ -90,6 +90,8 @@ require "recording_studio_api/services/resource_metrics/show"
 require "recording_studio_api/admin"
 require "recording_studio_api/metrics"
 require "recording_studio_api/metrics/endpoints"
+require "recording_studio_api/diagnostics/api"
+require "recording_studio_api/mcp_copy"
 
 # rubocop:disable-next Metrics/ModuleLength
 module RecordingStudioApi

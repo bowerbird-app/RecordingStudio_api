@@ -1,5 +1,20 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.32.0
+
+Operations diagnostics and an `api_key` metric filter. No migration.
+
+1. Bump the host gem to `1.32.0`. Gemspec ranges stay the same. This gem still does not depend on `recording_studio_mcp`.
+2. If the host already configures an `operations` API, the engine registers `GET diagnostics/failing_endpoints`, `GET diagnostics/errors`, `GET diagnostics/latency`, `GET diagnostics/recent_requests`, and `GET diagnostics/credentials` on that API. Public API routes stay the same.
+3. Call those endpoints with an operations token whose root is the site admin root and whose owner has `view` on that root. A token on another root gets `404`. The handler returns `403` when the actor lacks `view`.
+4. `recent_requests` and `credentials` omit secrets, request params, IP, user agent, and raw error messages.
+5. `api_requests.*` metrics accept optional `filters[api_key]`. Existing queries without that filter still sum every named API.
+6. When Recording Studio MCP is loaded, splat `RecordingStudioApi::McpCopy.tool_names(api: :operations)` into the operations MCP `include_tools` list. `tool_names(api: :public)` is `[]`.
+7. Compare [v1.31.1...v1.32.0](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.31.1...v1.32.0).
+
+If you are still on `1.31.1` or older, complete
+[Upgrading to 1.31.1](#upgrading-to-1311) first.
+
 ## Upgrading to 1.31.1
 
 Browser screens no longer take a close or anchor URL. No migration.

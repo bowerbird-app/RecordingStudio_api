@@ -121,6 +121,22 @@ class ApiErrorsOverTimeTest < ActiveSupport::TestCase
     end
   end
 
+  test "api_key filter limits request metrics to one named API" do
+    travel_to Time.utc(2026, 10, 10, 15, 0, 0) do
+      RecordingStudioApi::ApiDailyMetric.delete_all
+      create_daily_metric(metric_date: Date.new(2026, 10, 10), status_class: 2, request_count: 10, client_error_count: 0, server_error_count: 0)
+      create_daily_metric(metric_date: Date.new(2026, 10, 10), status_class: 2, request_count: 4, client_error_count: 0, server_error_count: 0, api_key: "operations")
+
+      unfiltered = execute("api_requests.over_time").data.to_h { |row| [row[:date], row[:value]] }
+      public_only = execute("api_requests.over_time", filters: { api_key: "public" }).data.to_h { |row| [row[:date], row[:value]] }
+      operations_only = execute("api_requests.over_time", filters: { api_key: "operations" }).data.to_h { |row| [row[:date], row[:value]] }
+
+      assert_equal 14, unfiltered["2026-10-10"]
+      assert_equal 10, public_only["2026-10-10"]
+      assert_equal 4, operations_only["2026-10-10"]
+    end
+  end
+
   test "rate limited over time catalog fields" do
     definition = RecordingStudioMetrics.registry.fetch("api_requests.rate_limited_over_time")
 
@@ -145,9 +161,9 @@ class ApiErrorsOverTimeTest < ActiveSupport::TestCase
     )
   end
 
-  def create_daily_metric(metric_date:, status_class:, request_count:, client_error_count:, server_error_count:, rate_limited_count: 0, route_name: "pages")
+  def create_daily_metric(metric_date:, status_class:, request_count:, client_error_count:, server_error_count:, rate_limited_count: 0, route_name: "pages", api_key: "public")
     RecordingStudioApi::ApiDailyMetric.create!(
-      api_key: "public",
+      api_key: api_key,
       metric_date: metric_date,
       route_name: route_name,
       controller_name: "RecordingStudioApi::Api::V1::ResourcesController",
