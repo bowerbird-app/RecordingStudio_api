@@ -5,16 +5,16 @@
 `RecordingStudioApi` is a mountable Rails engine that provides authenticated, capability-backed JSON APIs for Recording Studio addons.
 
 Companion pins on current main: Trashable `>= 0.17.0, < 2.0` / `~> 1.3` / `v1.3.0`
-(query-only), Admin `~> 2.19` / `v2.19.1` (development and dummy only), Moveable `>= 5.0, < 7.0` / `~> 6.1` / `v6.1.0`, Root Switchable
+(query-only), Admin `~> 2.34` / `v2.34.0` (development and dummy only), Notifications `~> 0.32` / `v0.32.0` (development and dummy only), Orderable `~> 0.12` / `v0.12.4` (development and dummy only), Moveable `>= 5.0, < 7.0` / `~> 6.1` / `v6.1.0`, Root Switchable
 `~> 0.17` / `v0.17.0`, Cache `~> 0.8` / `v0.8.0` (development/test), Icons `~> 0.5` / `v0.5.0`, Accessible `>= 0.50.0, < 2.0`
 (`~> 0.58`, `tag: v0.58.0`), RecordingStudio `~> 7.8` / `v7.8.0`
-(`>= 7.7.0, < 8.0`), Flatpack `~> 0.2` (`>= 0.1.356, < 2.0`; development Gemfile `v0.2.0`, dummy `v0.2.20`),
+(`>= 7.7.0, < 8.0`), Flatpack `~> 0.5` (`>= 0.1.356, < 2.0`; development and dummy Gemfile `v0.5.26`),
 Metrics `~> 0.10` / `v0.10.0` (`>= 0.9.0, < 2.0`), Logs `~> 0.9` / `v0.9.0` (`>= 0.8.0, < 2.0`). Recording Studio MCP `v0.17.0`
 allows this gem at `>= 0.11.0, < 0.12`, so it cannot take `0.12.0` or `0.13.0` until
 MCP widens that pin. Recording Studio Oauth `v0.12.2`
 allows `>= 0.5.2, < 0.12`. For Trashable query-only keep/trash helpers in
 `0.7.0`, metrics window fixes in `0.6.16`, and earlier companion pins,
-see [UPGRADING.md](UPGRADING.md). The dummy Flatpack pin is `v0.2.20` so create and rotate still show the one-time secret while Turbo is on.
+see [UPGRADING.md](UPGRADING.md).
 
 ## Current Scope
 
@@ -501,6 +501,10 @@ definitions and remain independently authorized, configured, and filtered. Keepi
 of `--user-apis` makes it available only from the site administration root. Every recordable used as
 an API credential access point must enable Recording Studio's `api_access_point` capability; the gem
 then intersects that capability with the selected API's registered recordables.
+
+### Admin error notifications
+
+When Recording Studio Notifications `0.32.0` or newer is loaded, the engine registers `:api_server_error` for admin recipients. A 5xx response or an unhandled exception calls `RecordingStudioNotifications.notify_admin`. That send stays on when `api_request_logging_enabled` is false. Set `admin_error_notifications_enabled` to false to turn it off. The emergency API switch 503 does not notify. Repeat failures for the same API, method, compacted path, and status share one idempotency key for 15 minutes. The notification URL comes from `RecordingStudioAdmin.screen_path` for the API requests screen, filtered to server errors. Hosts that omit Notifications or Admin skip the send. A notify failure is logged and does not change the JSON response.
 
 ### Request logging and metrics retention
 
@@ -1921,7 +1925,7 @@ with Draft off to load a new pack. See
 | PostgreSQL      | 16      |
 | TailwindCSS     | 4       |
 | RecordingStudio | v7.8.0 (pinned in `test/dummy/Gemfile`) |
-| FlatPack        | v0.2.20 (pinned in `test/dummy/Gemfile`) |
+| FlatPack        | v0.5.26 (pinned in `test/dummy/Gemfile`) |
 | Devise          | latest  |
 
 ## Documentation

@@ -81,6 +81,7 @@ class ConfigurationTest < Minitest::Test
     assert_equal 30, configuration.rate_limit_api_write_requests
     assert_equal 60, configuration.rate_limit_api_write_period_seconds
     assert_equal false, configuration.api_request_logging_enabled
+    assert_equal true, configuration.admin_error_notifications_enabled
     assert_equal "metadata_only", configuration.api_request_logging_payload_mode
     assert_equal [], configuration.api_request_log_allowed_param_keys
     assert_equal 30, configuration.api_request_log_retention_days

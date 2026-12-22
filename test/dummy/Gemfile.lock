@@ -18,15 +18,16 @@ GIT
 
 GIT
   remote: https://github.com/bowerbird-app/RecordingStudio_admin.git
-  revision: da6d2e12456bb5b7c6e923bf2093057bfb072ef3
-  tag: v2.19.1
+  revision: 3a6948c73c35ceb3669e69ea8105f9bb7d8b7537
+  tag: v2.34.0
   specs:
-    recording_studio_admin (2.19.1)
-      flat_pack (>= 0.1.341)
+    recording_studio_admin (2.34.0)
+      flat_pack (>= 0.5.10)
       rails (~> 8.1.0)
       recording_studio (>= 7.0.0, < 8.0)
       recording_studio_accessible (>= 0.43.1, < 2.0)
       recording_studio_logs (>= 0.4.1, < 2.0)
+      recording_studio_orderable (>= 0.12.4, < 1.0)
       recording_studio_trashable (>= 0.16.1, < 2.0)
       view_component (>= 4.14, < 5)
 
@@ -81,6 +82,31 @@ GIT
       view_component (>= 4.14, < 5)
 
 GIT
+  remote: https://github.com/bowerbird-app/RecordingStudio_notifications.git
+  revision: e75dfe42fb16fb46c214aad73911da4b30ad2c56
+  tag: v0.32.0
+  specs:
+    recording_studio_notifications (0.32.0)
+      flat_pack (>= 0.2.33)
+      rails (~> 8.1.0)
+      recording_studio (>= 7.1, < 8.0)
+      recording_studio_accessible (>= 0.44.0, < 1.0)
+      recording_studio_api (>= 1.1, < 2.0)
+      recording_studio_metrics (>= 0.9.0, < 1.0)
+      view_component (>= 4.14, < 5)
+
+GIT
+  remote: https://github.com/bowerbird-app/RecordingStudio_orderable.git
+  revision: 03fdb74a403f7d1bde936172263b2edd1c71c27b
+  tag: v0.12.4
+  specs:
+    recording_studio_orderable (0.12.4)
+      flat_pack (>= 0.1.315)
+      rails (~> 8.1.0)
+      recording_studio (>= 7.0, < 8.0)
+      recording_studio_accessible (>= 0.44.0, < 1.0)
+
+GIT
   remote: https://github.com/bowerbird-app/RecordingStudio_root_switchable.git
   revision: faee22073d96e4c4b1b7b1eca7b84573752694cf
   tag: v0.17.0
@@ -107,10 +133,10 @@ GIT
 
 GIT
   remote: https://github.com/bowerbird-app/flatpack.git
-  revision: 6583ceae9db95184341cb84854f44c8d07d3bf25
-  tag: v0.2.20
+  revision: 933f7dabd9bd581d15a20819dc3e9ed1add75c1f
+  tag: v0.5.26
   specs:
-    flat_pack (0.2.20)
+    flat_pack (0.5.26)
       pagy (~> 9.0)
       rails (>= 7.1, < 9)
       tailwind_merge (>= 1.5.2, < 2)
@@ -119,7 +145,7 @@ GIT
 PATH
   remote: ../..
   specs:
-    recording_studio_api (1.32.0)
+    recording_studio_api (1.33.0)
       flat_pack (>= 0.1.356, < 2.0)
       rails (~> 8.1.0)
       recording_studio (>= 7.7.0, < 8.0)
@@ -523,7 +549,7 @@ DEPENDENCIES
   capybara
   debug
   devise
-  flat_pack (~> 0.2)!
+  flat_pack (~> 0.5)!
   image_processing (~> 1.2)
   importmap-rails
   jbuilder
@@ -534,13 +560,15 @@ DEPENDENCIES
   rails (~> 8.1.1)
   recording_studio (~> 7.8)!
   recording_studio_accessible (~> 0.58)!
-  recording_studio_admin (~> 2.19)!
+  recording_studio_admin (~> 2.34)!
   recording_studio_api!
   recording_studio_cache (~> 0.8)!
   recording_studio_icons (~> 0.5)!
   recording_studio_logs (~> 0.9)!
   recording_studio_metrics (~> 0.10)!
   recording_studio_moveable (~> 6.1)!
+  recording_studio_notifications (~> 0.32)!
+  recording_studio_orderable (~> 0.12)!
   recording_studio_root_switchable (~> 0.17)!
   recording_studio_trashable (~> 1.3)!
   rubocop-rails-omakase
@@ -594,7 +622,7 @@ CHECKSUMS
   erubi (1.13.1) sha256=a082103b0885dbc5ecf1172fede897f9ebdb745a4b97a5e8dc63953db1ee4ad9
   et-orbi (1.4.2) sha256=bb555dae668419cb24caa2a293a170e58be6d4df1e017c51f5030bdc133cd20c
   ffi (1.17.4-x86_64-linux-gnu) sha256=9d3db14c2eae074b382fa9c083fe95aec6e0a1451da249eab096c34002bc752d
-  flat_pack (0.2.20)
+  flat_pack (0.5.26)
   fugit (1.14.0) sha256=e311a9cc85a54bb67649df45060e721282a1e2c8ebad40e41874a3a7d576f37e
   globalid (1.4.0) sha256=037f12fbf1d9d7a014d501c2d5c77356fd4ddd96d7a7991d6700bba96706f427
   i18n (1.15.2) sha256=00f9eb62412fe593b2a65a97daa75300d37abb8f7202ec748e94b6d46a9dd1b5
@@ -653,13 +681,15 @@ CHECKSUMS
   rdoc (8.1.0) sha256=befc37880a5cfd36dcb176c748b5fd5ee39dd3536a75e81824e4972ce230f60a
   recording_studio (7.8.0)
   recording_studio_accessible (0.58.0)
-  recording_studio_admin (2.19.1)
-  recording_studio_api (1.32.0)
+  recording_studio_admin (2.34.0)
+  recording_studio_api (1.33.0)
   recording_studio_cache (0.8.0)
   recording_studio_icons (0.5.0)
   recording_studio_logs (0.9.0)
   recording_studio_metrics (0.10.0)
   recording_studio_moveable (6.1.0)
+  recording_studio_notifications (0.32.0)
+  recording_studio_orderable (0.12.4)
   recording_studio_root_switchable (0.17.0)
   recording_studio_trashable (1.3.0)
   redis (5.4.1) sha256=b5e675b57ad22b15c9bcc765d5ac26f60b675408af916d31527af9bd5a81faae

@@ -1,5 +1,19 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.33.0
+
+Admin error notifications are optional. JSON API routes, authentication, and payloads are unchanged. No migration in this gem.
+
+1. Bump the host gem to `1.33.0`. Gemspec ranges stay the same. `recording_studio_admin` and `recording_studio_notifications` stay optional.
+2. If the host loads Admin, use `2.34.0` or newer. Development and dummy pins are tag `v2.34.0`. Drop `root_section` from `recording_studio_admin_for`. Open an API section at `/sections/:key` under that mount. The mount root is the Admin home. Saving home widgets needs Orderable `0.12.4` or newer, the Orderable position column, and an `AdminHomeWidget` recordable on the admin root.
+3. If the host loads Notifications, use `0.32.0` or newer. Development and dummy pins are tag `v0.32.0`. Run the Notifications migrations if admin recipients should keep these alerts.
+4. FlatPack `0.5.10` or newer is required by Admin `2.34.0`. Development and dummy pins are tag `v0.5.26`.
+5. Leave `admin_error_notifications_enabled` at the default `true`, or set it to `false` to skip the admin send. Request logging stays independent.
+6. Compare [v1.32.0...v1.33.0](https://github.com/bowerbird-app/RecordingStudio_API/compare/v1.32.0...v1.33.0).
+
+If you are still on `1.32.0` or older, complete
+[Upgrading to 1.32.0](#upgrading-to-1320) first.
+
 ## Upgrading to 1.32.0
 
 Operations diagnostics and an `api_key` metric filter. No migration.

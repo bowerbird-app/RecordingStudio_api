@@ -50,6 +50,8 @@ Cloud Agent Builds start those same dummy terminals from
 - `/recording_studio_root_switchable/v1/root_switch?scope=all_roots` - root switcher used by the top-nav root switch button
 - `/recording_studio_api` - mounted RecordingStudio API engine prefix; JSON API endpoints (including `/oauth/token`) live under this mount, and no browser root page is shipped
 - `/users/sign_in` - Devise sign-in page
+- `/notifications` - admin inbox for API server error alerts when Notifications is loaded
+- `/admin/api/sections/admin_api` - site administration API section
 - `/docs/install`, `/docs/config`, `/docs/api_routes`, `/docs/scalar`, `/docs/auth`, `/docs/add_capability`, `/docs/methods`, `/docs/api_hierarchy`, `/docs/recordable_types`, `/docs/recordings_tree`, `/docs/gem_views` - documentation pages that capture the completed architecture handoff
 - `/up` - Rails health check
 

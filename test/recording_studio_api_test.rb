@@ -8,7 +8,7 @@ class RecordingStudioApiTest < Minitest::Test
   end
 
   def test_version_pin
-    assert_equal "1.32.0", ::RecordingStudioApi::VERSION
+    assert_equal "1.33.0", ::RecordingStudioApi::VERSION
   end
 
   def test_preproduction_backfill_and_summary_migrations_are_gone
@@ -81,11 +81,14 @@ class RecordingStudioApiTest < Minitest::Test
       assert_includes contents, 'gem "recording_studio_metrics", "~> 0.10", github: "bowerbird-app/RecordingStudio_metrics", tag: "v0.10.0"', path
       assert_includes contents, 'gem "recording_studio_logs", "~> 0.9", github: "bowerbird-app/RecordingStudio_logs", tag: "v0.9.0"', path
       assert_includes contents, 'gem "recording_studio_icons", "~> 0.5", github: "bowerbird-app/RecordingStudio_icons", tag: "v0.5.0"', path
-      assert_includes contents, 'gem "recording_studio_admin", "~> 2.19", github: "bowerbird-app/RecordingStudio_admin", tag: "v2.19.1"', path
+      assert_includes contents, 'gem "recording_studio_admin", "~> 2.34", github: "bowerbird-app/RecordingStudio_admin", tag: "v2.34.0"', path
+      assert_includes contents, 'gem "recording_studio_notifications", "~> 0.32", github: "bowerbird-app/RecordingStudio_notifications", tag: "v0.32.0"', path
+      assert_includes contents, 'gem "recording_studio_orderable", "~> 0.12", github: "bowerbird-app/RecordingStudio_orderable", tag: "v0.12.4"', path
       refute_includes contents, "allow_unauthorized_writes", path
     end
-    assert_includes File.read(File.join(root, "Gemfile")), 'gem "flat_pack", "~> 0.2", github: "bowerbird-app/flatpack", tag: "v0.2.0"'
-    assert_includes File.read(File.join(root, "test/dummy/Gemfile")), 'gem "flat_pack", "~> 0.2", github: "bowerbird-app/flatpack", tag: "v0.2.20"'
+    assert_includes File.read(File.join(root, "Gemfile")), 'gem "flat_pack", "~> 0.5", github: "bowerbird-app/flatpack", tag: "v0.5.26"'
+    assert_includes File.read(File.join(root, "test/dummy/Gemfile")), 'gem "flat_pack", "~> 0.5", github: "bowerbird-app/flatpack", tag: "v0.5.26"'
+    refute_includes gemspec, "recording_studio_notifications"
     %w[test/dummy/db/schema.rb test/dummy/db/api_logging_schema.rb].each do |path|
       contents = File.read(File.join(root, path))
       refute_includes contents, "recording_studio_api_api_request_day_metric_rollups", path
@@ -182,7 +185,7 @@ class RecordingStudioApiTest < Minitest::Test
     assert_includes readme_source, "preserved in this repository under `docs/gem_template/`"
     assert_includes readme_source, "not packaged gem docs"
     assert_includes readme_source, "| RecordingStudio | v7.8.0 (pinned in `test/dummy/Gemfile`) |"
-    assert_includes readme_source, "| FlatPack        | v0.2.20 (pinned in `test/dummy/Gemfile`) |"
+    assert_includes readme_source, "| FlatPack        | v0.5.26 (pinned in `test/dummy/Gemfile`) |"
   end
 
   def test_dummy_readme_explains_dummy_app_purpose
@@ -332,9 +335,9 @@ class RecordingStudioApiTest < Minitest::Test
     assert_includes routes_source, 'mount RecordingStudioAccessible::Engine, at: "/recording_studio_accessible"'
     assert_includes routes_source, 'mount RecordingStudioRootSwitchable::Engine, at: "/recording_studio_root_switchable"'
     assert_includes routes_source, 'mount RecordingStudioAccessible::Engine, at: "/admin/access", as: :recording_studio_admin_access'
-    assert_includes routes_source, 'recording_studio_admin_for :api, at: "/api", root_section: :api'
-    assert_includes routes_source, 'recording_studio_admin_for :admin_api, at: "/admin/api", root_section: :admin_api'
-    assert_not_includes routes_source, 'root_section: :api_admin'
+    assert_includes routes_source, 'recording_studio_admin_for :api, at: "/api"'
+    assert_includes routes_source, 'recording_studio_admin_for :admin_api, at: "/admin/api"'
+    assert_not_includes routes_source, "root_section:"
     assert_not_includes routes_source, 'get "/admin/api", to: "recording_studio_api/admin_dashboards#show", as: :admin_api'
     assert_not_includes routes_source, 'get "/admin/api/requests", to: "recording_studio_api/admin_requests#index", as: :admin_api_requests'
     assert_not_includes routes_source, 'get "/admin/api/errors", to: "recording_studio_api/admin_errors#index", as: :admin_api_errors'

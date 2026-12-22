@@ -273,7 +273,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
       remote_ip: "10.42.0.22"
     )
 
-    get "/admin/api"
+    get "/admin/api/sections/admin_api"
 
     assert_response :success
     assert_includes response.body, "Admin API"
@@ -708,7 +708,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
 
     switch_to_root(@admin_root_recording)
 
-    get "/admin/api"
+    get "/admin/api/sections/admin_api"
 
     assert_response :success
     assert_includes response.body, "/admin/api/screens/admin_api_credentials"
@@ -782,7 +782,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
       actor: @user
     )
 
-    get "/admin/api/operations"
+    get "/admin/api/operations/sections/admin_operations_api"
 
     assert_response :success
     assert_includes response.body, "Admin Operations API"
@@ -826,7 +826,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
     ).fetch(:credential)
 
     switch_to_root(@admin_root_recording)
-    get "/admin/api"
+    get "/admin/api/sections/admin_api"
 
     admin_api = RecordingStudioApi::AdminApi.find_by!(key: "api")
     admin_api_recording = RecordingStudio::Recording.unscoped.find_by!(
@@ -1025,7 +1025,7 @@ class RecordingStudioAdminApiScreensTest < ActionDispatch::IntegrationTest
 
       switch_to_root(@admin_root_recording)
 
-      get "/admin/api"
+      get "/admin/api/sections/admin_api"
 
       assert_response :success
       assert_includes response.body, "widgets.recording_studio_api.admin.api_keys_expiring_soon"

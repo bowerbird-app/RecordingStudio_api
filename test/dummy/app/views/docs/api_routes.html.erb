@@ -15,7 +15,7 @@
       Rails.application.routes.draw do
         mount RecordingStudioApi::Engine, at: "/recording_studio_api"
         mount RecordingStudioAccessible::Engine, at: "/admin/access", as: :recording_studio_admin_access
-        recording_studio_admin_for :api, at: "/api", root_section: :api
+        recording_studio_admin_for :api, at: "/api"
       end
     CODE
   ) %>

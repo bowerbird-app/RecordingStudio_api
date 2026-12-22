@@ -2,7 +2,7 @@
 
 RecordingStudio.configure do |config|
   # Host app recordables; addon engines append their own internal recordables.
-  config.recordable_types = [ "Workspace", "Folder", "Page", "AdminRoot", "AdminSection" ]
+  config.recordable_types = [ "Workspace", "Folder", "Page", "AdminRoot", "AdminSection", "AdminHomeWidget" ]
   config.require_recordable_declarations = true
   config.app_name = "API Demo" if config.respond_to?(:app_name=)
 
