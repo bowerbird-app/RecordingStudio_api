@@ -6,17 +6,14 @@
       controller: self,
       api_key: @current_admin_api.name
     ),
-    back_tooltip: "Back",
-    anchor_href: page_nav_close_url,
-    anchor_tooltip: "Close"
+    back_tooltip: "Back"
   ) %>
 
   <% content_for :title, "#{@api_label} API settings" %>
   <% content_for :subtitle, "Manage #{@api_label.downcase} API access and runtime operational overrides." %>
 
   <%= form_with url: recording_studio_api.admin_api_access_settings_path(
-    **RecordingStudioApi::Admin::ApiContext.query_params(@current_admin_api.name),
-    **page_nav_close_param
+    **RecordingStudioApi::Admin::ApiContext.query_params(@current_admin_api.name)
   ), method: :patch, class: "flex flex-col items-start gap-4" do %>
     <%= hidden_field_tag "api_access[enabled]", "0" %>
     <%= render FlatPack::Switch::Component.new(
@@ -34,8 +31,7 @@
   ) %>
 
   <%= form_with url: recording_studio_api.admin_api_runtime_policy_settings_path(
-    **RecordingStudioApi::Admin::ApiContext.query_params(@current_admin_api.name),
-    **page_nav_close_param
+    **RecordingStudioApi::Admin::ApiContext.query_params(@current_admin_api.name)
   ), method: :patch, class: "flex flex-col gap-4" do %>
     <%= render FlatPack::Select::Component.new(
       name: "runtime_policy[api_request_logging_enabled]",

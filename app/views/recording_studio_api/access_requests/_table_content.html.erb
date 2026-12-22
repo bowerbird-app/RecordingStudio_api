@@ -5,7 +5,7 @@
   ) do |table| %>
     <% table.column(
       title: "Name",
-      html: ->(row) { link_to(row.fetch(:name), api_client_path(row.fetch(:id), page_nav_close_param), class: "text-(--surface-content-color) underline decoration-(--surface-border-color) underline-offset-2 hover:decoration-(--surface-content-color)") }
+      html: ->(row) { link_to(row.fetch(:name), api_client_path(row.fetch(:id)), class: "text-(--surface-content-color) underline decoration-(--surface-border-color) underline-offset-2 hover:decoration-(--surface-content-color)") }
     ) %>
     <% table.column(title: "API key", html: ->(row) { row.fetch(:api_key) }) %>
     <% table.column(title: "Access point", html: ->(row) { row.fetch(:access_point) }) %>

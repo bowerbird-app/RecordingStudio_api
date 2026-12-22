@@ -68,8 +68,7 @@ module RecordingStudioApi
     def rate_limiting_redirect_path
       RecordingStudioApi.admin_rate_limiting_path(
         controller: self,
-        **RecordingStudioApi::Admin::ApiContext.query_params(@current_admin_api.name),
-        **page_nav_close_param
+        **RecordingStudioApi::Admin::ApiContext.query_params(@current_admin_api.name)
       )
     end
 

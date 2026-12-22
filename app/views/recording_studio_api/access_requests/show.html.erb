@@ -1,8 +1,8 @@
 <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
   <% content_for :title, "API key" %>
-  <% flat_pack_page_nav(round: true, style: :default, anchor_href: page_nav_close_url, anchor_tooltip: "Close") %>
+  <% flat_pack_page_nav(round: true, style: :default) %>
   <% if @can_manage_access_request %>
-    <% register_page_nav "Edit", edit_api_client_path(@api_client, page_nav_close_param), role: :primary %>
+    <% register_page_nav "Edit", edit_api_client_path(@api_client), role: :primary %>
   <% end %>
 
   <% api_key_value = @latest_credential&.oauth_client_id || "Unknown" %>

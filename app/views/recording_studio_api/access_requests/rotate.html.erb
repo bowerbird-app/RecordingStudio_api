@@ -1,5 +1,5 @@
 <div class="mx-auto flex w-full max-w-6xl flex-col gap-6">
-  <% flat_pack_page_nav(round: true, style: :default, anchor_href: page_nav_close_url, anchor_tooltip: "Close") %>
+  <% flat_pack_page_nav(round: true, style: :default) %>
 
   <% content_for :title, "API key rotated" %>
   <% content_for :subtitle, "The previous credential was revoked and a new client secret was issued." %>
@@ -35,13 +35,10 @@
 
   <%= render "recording_studio_api/access_requests/secret_reveal_scrubber" %>
 
-  <div class="flex flex-wrap gap-3">
-    <% finish_param = page_nav_close_url == main_app.root_path ? { close_url: "/api/screens/api_keys" } : page_nav_close_param %>
-    <%= render FlatPack::Button::Component.new(
-      text: "Finish",
-      style: :primary,
-      size: :md,
-      href: api_client_path(@payload.fetch(:api_client), finish_param)
-    ) %>
-  </div>
+  <%= render FlatPack::Button::Component.new(
+    text: "Finish",
+    style: :primary,
+    size: :md,
+    href: api_client_path(@payload.fetch(:api_client))
+  ) %>
 </div>

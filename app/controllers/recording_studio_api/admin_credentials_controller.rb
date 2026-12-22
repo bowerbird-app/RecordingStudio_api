@@ -8,7 +8,7 @@ module RecordingStudioApi
     def revoke
       @credential.revoke! if @credential.revoked_at.nil?
 
-      redirect_to page_nav_close_url, notice: "API credential revoked."
+      redirect_to credentials_screen_path, notice: "API credential revoked."
     end
 
     private
@@ -25,6 +25,13 @@ module RecordingStudioApi
 
     # This screen lists every credential for the named API. Workspace key
     # screens stay on the current workspace. An admin reviews the whole API.
+    def credentials_screen_path
+      RecordingStudioApi::Admin::NavigationUrlHelpers.credentials_screen_path(
+        controller: self,
+        api: @current_admin_api
+      )
+    end
+
     def load_credential
       @credential = RecordingStudioApi::ApiCredential
                     .joins(:api_client)

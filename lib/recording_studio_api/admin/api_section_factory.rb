@@ -22,9 +22,7 @@ module RecordingStudioApi
                        text: "Create API key",
                        url: lambda { |context|
                          context.controller.recording_studio_api.new_api_client_path(
-                           root_recording_id: context.root_recording&.id,
-                           close_url: NavigationUrlHelpers.admin_screen_url(context, "api_keys", api_key: definition.name),
-                           anchor_url: context.params[:anchor_url] || context.params["anchor_url"]
+                           root_recording_id: context.root_recording&.id
                          )
                        },
                        style: :primary,
@@ -83,9 +81,7 @@ module RecordingStudioApi
                        text: "Create API credential",
                        url: lambda { |context|
                          context.controller.recording_studio_api.new_api_client_path(
-                           root_recording_id: context.root_recording&.id,
-                           close_url: NavigationUrlHelpers.admin_screen_url(context, "admin_api_credentials", api_key: definition.name),
-                           anchor_url: context.params[:anchor_url] || context.params["anchor_url"]
+                           root_recording_id: context.root_recording&.id
                          )
                        },
                        style: :primary,
@@ -98,8 +94,7 @@ module RecordingStudioApi
                        url: lambda { |context|
                          RecordingStudioApi.admin_settings_path(
                            controller: context.controller,
-                           api_key: definition.name,
-                           anchor_url: context.params[:anchor_url] || context.params["anchor_url"]
+                           api_key: definition.name
                          )
                        },
                        style: :default

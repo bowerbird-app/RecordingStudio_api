@@ -84,8 +84,7 @@ module RecordingStudioApi
     def settings_redirect_path
       RecordingStudioApi.admin_settings_path(
         controller: self,
-        **RecordingStudioApi::Admin::ApiContext.query_params(@current_admin_api.name),
-        **page_nav_close_param
+        **RecordingStudioApi::Admin::ApiContext.query_params(@current_admin_api.name)
       )
     end
 

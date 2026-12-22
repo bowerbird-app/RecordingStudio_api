@@ -1,5 +1,5 @@
 <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 pb-6">
-  <% flat_pack_page_nav(round: true, style: :default, back_href: RecordingStudioApi.admin_dashboard_path(controller: self), back_tooltip: "Back", anchor_href: page_nav_close_url, anchor_tooltip: "Close") %>
+  <% flat_pack_page_nav(round: true, style: :default, back_href: RecordingStudioApi.admin_dashboard_path(controller: self), back_tooltip: "Back") %>
 
   <% content_for :title, "Admin API errors" %>
   <% content_for :subtitle, "Filter and inspect admin API error volume." %>

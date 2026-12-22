@@ -114,11 +114,6 @@ module RecordingStudioApi
       @errors_base_scope = admin_scope.exists? ? admin_scope : scope
     end
 
-    def admin_errors_filter_form_params
-      page_nav_close_param
-    end
-    helper_method :admin_errors_filter_form_params
-
     def chart_bucket_starts
       case @errors_chart_group_by
       when "week"

@@ -26,14 +26,12 @@ module RecordingStudioApi
       @last_24_hours_requests_path = RecordingStudioApi.admin_requests_path(
         controller: self,
         **RecordingStudioApi::Admin::ApiContext.query_params(@current_admin_api.name),
-        close_url: request.fullpath,
         range: "last_24_hours",
         group_by: "hour"
       )
       @last_30_days_requests_path = RecordingStudioApi.admin_requests_path(
         controller: self,
         **RecordingStudioApi::Admin::ApiContext.query_params(@current_admin_api.name),
-        close_url: request.fullpath,
         start_date: 29.days.ago.to_date.iso8601,
         end_date: Date.current.iso8601,
         group_by: "day"
@@ -41,7 +39,6 @@ module RecordingStudioApi
       @last_30_days_errors_path = RecordingStudioApi.admin_errors_path(
         controller: self,
         **RecordingStudioApi::Admin::ApiContext.query_params(@current_admin_api.name),
-        close_url: request.fullpath,
         start_date: 29.days.ago.to_date.iso8601,
         end_date: Date.current.iso8601
       )

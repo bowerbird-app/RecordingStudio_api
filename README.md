@@ -1795,6 +1795,9 @@ With no reporter, `progress` returns `nil` and `cancelled?` is `false`.
 - `GET /api/screens/api_keys` — RecordingStudioAdmin API key screen when the host mounts the API surface
 - `GET /api/screens/api_requests` — RecordingStudioAdmin API request screen when the host mounts the API surface
 - `GET /recording_studio_api/admin_api/logs` — browser admin request-log route
+
+Browser screens use Back to return to the dashboard or the key list. They do not read `anchor_url` or `close_url`, and page nav does not render a Close control. `/api/screens/...` is the dummy Admin mount. A host uses its own mount. Finish after creating a key opens that API keys screen when the Admin surface is mounted, and the engine key list otherwise.
+
 - `POST /recording_studio_api/oauth/token` — issue OAuth2 bearer access tokens using `client_credentials`, or a grant type registered with `register_oauth_grant`
 - `POST /recording_studio_api/apis/<api-name>/oauth/token` — issue OAuth2 bearer access tokens for a named API using `client_credentials`, or a registered grant type
 - `GET /recording_studio_api/api/<version>` — list available API resources for the selected public API version
