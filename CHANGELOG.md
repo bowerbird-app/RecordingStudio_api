@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.31.1] - 2026-12-22
+
 ### Changed
 - Browser screens no longer read `anchor_url` or `close_url`, and page nav no longer renders a Close control. Finish after creating a key opens the API keys screen on the mounted Admin surface, or the engine key list when that surface is not mounted. Finish after rotating a key opens that key. Revoking an admin credential returns to the credentials screen for that API, or the admin dashboard when the Admin surface is not mounted.
 
 ### Upgrade notes
+- Bump to `1.31.1`. No migration.
 - Stop passing `anchor_url` and `close_url` into API screens, forms, and Admin links. Back still returns to the dashboard or key list.
-- No migration. JSON API routes, auth, and payloads are unchanged.
+- JSON API routes, auth, and payloads are unchanged.
 - See [UPGRADING.md](UPGRADING.md).
 
 ## [1.31.0] - 2026-12-16
