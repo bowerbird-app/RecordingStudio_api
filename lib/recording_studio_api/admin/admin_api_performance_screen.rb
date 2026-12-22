@@ -96,26 +96,21 @@ module RecordingStudioApi
           return [] unless RecordingStudioApi::ApiRequestLog.table_available?
           return [] unless authorized?(context)
 
-          logs = request_scope(context).pluck(:request_method, :request_path, :duration_ms, :status_code, :rate_limited)
-          grouped = logs.group_by { |request_method, request_path, *_| [request_method, request_path] }
+          start_date, end_date = date_range_from_context(context)
+          rows = RecordingStudioApi::Admin::Queries::AdminApiLatencyQuery.call(
+            start_date: start_date,
+            end_date: end_date,
+            api: RecordingStudioApi::Admin::ApiContext.key_from_context(context)
+          )
+          apply_endpoint_row_filters(rows, context)
+        end
 
-          rows = grouped.map do |(request_method, request_path), rows|
-            durations = rows.map { |row| row[2] }.compact
-            Row.new(
-              request_method: request_method,
-              request_path: request_path,
-              request_count: rows.size,
-              average_duration_ms: average(durations),
-              p50_duration_ms: percentile(durations, 0.50),
-              p95_duration_ms: percentile(durations, 0.95),
-              max_duration_ms: durations.max.to_i,
-              server_error_count: rows.count { |row| (500..599).cover?(row[3].to_i) },
-              client_error_count: rows.count { |row| (400..499).cover?(row[3].to_i) },
-              rate_limited_count: rows.count { |row| row[4] }
-            )
-          end
-
-          rows.sort_by { |row| [-row.p95_duration_ms.to_i, -row.average_duration_ms.to_i, row.request_path.to_s] }
+        def apply_endpoint_row_filters(rows, context)
+          request_method = request_filter_value(context, :request_method)
+          request_path = request_filter_value(context, :request_path)
+          rows = rows.select { |row| row.request_method.to_s == request_method.to_s } if request_method.present?
+          rows = rows.select { |row| row.request_path.to_s == request_path.to_s } if request_path.present?
+          rows
         end
 
         def latency_series_for(context)
@@ -252,17 +247,11 @@ module RecordingStudioApi
         end
 
         def average(values)
-          return 0 if values.empty?
-
-          (values.sum / values.size.to_f).round
+          RecordingStudioApi::Admin::Queries::AdminApiLatencyQuery.average(values)
         end
 
         def percentile(values, percentile_value)
-          return 0 if values.empty?
-
-          sorted_values = values.sort
-          rank = (percentile_value * (sorted_values.size - 1)).ceil
-          sorted_values.fetch(rank).to_i
+          RecordingStudioApi::Admin::Queries::AdminApiLatencyQuery.percentile(values, percentile_value)
         end
 
         def parsed_date(raw_date)

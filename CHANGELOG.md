@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.32.0] - 2026-12-22
+
+### Added
+- Operations-only diagnostic endpoints `api_diagnostics.failing_endpoints`, `api_diagnostics.errors`, `api_diagnostics.latency`, `api_diagnostics.recent_requests`, and `api_diagnostics.credentials`. Each is a read-only `GET` on the operations API, needs `view` on the site admin root, and stays off the public API.
+- `RecordingStudioApi::McpCopy` registers those five endpoints as MCP tools when Recording Studio MCP is loaded. `McpCopy.tool_names(api: :operations)` also lists the nine `api_requests-*` and `api_keys-*` metric tools. Other APIs get `[]`.
+- Optional `api_key` filter on `api_requests.*` metrics so a caller can read one named API.
+
+### Upgrade notes
+- Bump to `1.32.0`. No migration.
+- Hosts that configure an `operations` API get the diagnostic endpoints automatically. Public routes, auth, and payloads are unchanged.
+- To expose the tools on an operations MCP, splat `RecordingStudioApi::McpCopy.tool_names(api: :operations)` into that MCP `include_tools` list. Do not add those names to the public MCP.
+- Existing metric queries keep working. Pass `filters: { api_key: "public" }` or `"operations"` only when you want one named API.
+- See [UPGRADING.md](UPGRADING.md).
+
 ## [1.31.1] - 2026-12-22
 
 ### Changed

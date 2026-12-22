@@ -219,7 +219,11 @@ module RecordingStudioApi
     end
 
     initializer "recording_studio_api.metrics" do
-      config.to_prepare { RecordingStudioApi::Metrics.register! }
+      config.to_prepare do
+        RecordingStudioApi::Metrics.register!
+        RecordingStudioApi::Diagnostics::Api.register!
+        RecordingStudioApi::McpCopy.register!
+      end
     end
 
     def self.complete_request!

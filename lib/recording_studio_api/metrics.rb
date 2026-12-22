@@ -91,13 +91,17 @@ module RecordingStudioApi
                      field: :metric_date,
                      measurement: :sum,
                      value_field: :request_count,
-                     expose: EXPOSE
+                     expose: EXPOSE do
+        filter :api_key, type: :string, field: :api_key
+      end
       dsl.timeseries :errors_over_time,
                      title: "API errors over time",
                      field: :metric_date,
                      measurement: :sum,
                      value_field: Arel.sql("client_error_count + server_error_count"),
-                     expose: EXPOSE
+                     expose: EXPOSE do
+        filter :api_key, type: :string, field: :api_key
+      end
       dsl.timeseries :server_errors_over_time,
                      title: "API server errors over time",
                      description: SERVER_ERRORS_DESCRIPTION,
@@ -106,7 +110,9 @@ module RecordingStudioApi
                      measurement: :sum,
                      value_field: :server_error_count,
                      group_by: SERVER_ERROR_GROUP_BY,
-                     expose: EXPOSE
+                     expose: EXPOSE do
+        filter :api_key, type: :string, field: :api_key
+      end
       dsl.timeseries :rate_limited_over_time,
                      title: "Rate limited API requests over time",
                      description: RATE_LIMITED_DESCRIPTION,
@@ -115,17 +121,23 @@ module RecordingStudioApi
                      measurement: :sum,
                      value_field: :rate_limited_count,
                      group_by: SERVER_ERROR_GROUP_BY,
-                     expose: EXPOSE
+                     expose: EXPOSE do
+        filter :api_key, type: :string, field: :api_key
+      end
       dsl.breakdown :by_status_class,
                     title: "API requests by status class",
                     field: :status_class,
                     measurement: :sum,
                     value_field: :request_count,
-                    expose: EXPOSE
+                    expose: EXPOSE do
+        filter :api_key, type: :string, field: :api_key
+      end
       dsl.sum :rate_limited,
               title: "Rate limited API requests",
               field: :rate_limited_count,
-              expose: EXPOSE
+              expose: EXPOSE do
+        filter :api_key, type: :string, field: :api_key
+      end
     end
   end
 end

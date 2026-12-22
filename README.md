@@ -32,6 +32,7 @@ see [UPGRADING.md](UPGRADING.md). The dummy Flatpack pin is `v0.2.20` so create 
 - optional `returns: :record` on a capability action or named endpoint, so lookup, the documentation catalog, and the OpenAPI 200 response use that type's record schema
 - optional `input_contract_for:` on a capability action, so lookup, the documentation catalog, and OpenAPI use that recordable type's input contract. See [docs/input-contract.md](docs/input-contract.md)
 - site-wide API usage metrics on the operations API via Recording Studio Metrics
+- operations-only API diagnostics endpoints and MCP tool names for admin monitoring
 - preserved template reference material in `docs/gem_template/`
 - shared fixed-window rate limits through `RecordingStudioApi::RateLimit`
 
@@ -559,6 +560,10 @@ Failing endpoints filters by exact `request_path` and shows those filters
 inline. API performance filters by date range, group-by, exact
 `request_method`, and `request_path`, all inline. Chart and table share
 that scope, and it has no table search.
+`api_requests.*` accepts an optional `api_key` filter so a caller can
+read public or operations traffic on its own. Without that filter the
+metric still sums every named API.
+
 `api_authorize` allows an actor with the access-management view role on the
 site admin root. This gem does not call `RecordingStudioMetrics::Api.register!`.
 The host registers Metrics endpoints once:
@@ -579,6 +584,51 @@ path is served only when that first segment is not a recordable on the API. Reco
 allowlist, described under Recordable metrics. Those routes do not replace
 `GET /metrics` or `GET /:resource/metrics` for a first segment that is not a
 recordable.
+
+### Operations diagnostics
+
+When the host configures an `operations` API, the engine registers five
+read-only diagnostic endpoints on that API only. They never register on
+`public`. Each call needs `view` on the site admin root. A token whose
+root is not that admin root gets `404`. An actor without `view` gets
+`403` from the handler.
+
+| Endpoint | Path | What it returns |
+| --- | --- | --- |
+| `api_diagnostics.failing_endpoints` | `GET diagnostics/failing_endpoints` | Failed methods and compacted paths, with failure rate and dominant status |
+| `api_diagnostics.errors` | `GET diagnostics/errors` | Counts grouped by `error_class`, with dominant status and last seen time |
+| `api_diagnostics.latency` | `GET diagnostics/latency` | Average, p50, p95, and max duration by method and compacted path |
+| `api_diagnostics.recent_requests` | `GET diagnostics/recent_requests` | Newest matching request logs with safe fields only |
+| `api_diagnostics.credentials` | `GET diagnostics/credentials` | Credential health and usage, without secrets |
+
+`api`, `start_date`, and `end_date` are optional. `api` defaults to
+`public`. Dates default to 27 days ago through today. `recent_requests` also
+accepts `status_class`, `status_code`, `error_class`, `rate_limited`,
+`request_method`, `route_name`, and `limit` (default 25, max 100).
+Recent request rows omit `request_params`, `remote_ip`, `user_agent`,
+and `error_message`. Credential rows omit tokens, hashes, and client
+secrets.
+
+Paths on the operations API are
+`GET /recording_studio_api/apis/operations/v1/diagnostics/failing_endpoints`
+and the matching `/errors`, `/latency`, `/recent_requests`, and
+`/credentials` paths.
+
+When Recording Studio MCP is loaded, `RecordingStudioApi::McpCopy.register!`
+registers one read-only tool per diagnostic endpoint. This gem does not
+depend on `recording_studio_mcp`. Hosts that want those tools on the
+operations MCP splat the names:
+
+```ruby
+include_tools: RecordingStudioApi::McpCopy.tool_names(api: :operations)
+```
+
+`tool_names(api: :operations)` returns the five diagnostic names plus
+`api_requests-over_time`, `api_requests-errors_over_time`,
+`api_requests-server_errors_over_time`, `api_requests-rate_limited_over_time`,
+`api_requests-by_status_class`, `api_requests-rate_limited`,
+`api_keys-active`, `api_keys-expiring_soon`, and `api_keys-stale`.
+`tool_names` returns `[]` for `:public` and every other API.
 
 Solid Queue recurring example:
 
