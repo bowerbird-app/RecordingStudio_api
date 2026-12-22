@@ -226,6 +226,10 @@ module RecordingStudioApi
       end
     end
 
+    initializer "recording_studio_api.notifications" do
+      config.to_prepare { RecordingStudioApi::Notifications.register! }
+    end
+
     def self.complete_request!
       ApiRequestLogBatch.flush!
       clear_admin_credentials_query_cache!

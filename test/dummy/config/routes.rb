@@ -8,6 +8,7 @@ Rails.application.routes.draw do
   mount RecordingStudioAccessible::Engine, at: "/recording_studio_accessible"
   mount RecordingStudioTrashable::Engine, at: "/recording_studio_trashable"
   mount RecordingStudioApi::Engine, at: "/recording_studio_api"
+  mount RecordingStudioNotifications::Engine, at: "/notifications"
   mount RecordingStudioRootSwitchable::Engine, at: "/recording_studio_root_switchable"
   mount RecordingStudioAccessible::Engine, at: "/admin/access", as: :recording_studio_admin_access
 
@@ -15,9 +16,9 @@ Rails.application.routes.draw do
 
   get "/workspace", to: "home#workspace", as: :workspace
   get "/folder", to: "home#folder", as: :folder
-  recording_studio_admin_for :api, at: "/api", root_section: :api
-  recording_studio_admin_for :admin_api, at: "/admin/api", root_section: :admin_api
-  recording_studio_admin_for :admin_operations_api, at: "/admin/api/operations", root_section: :admin_operations_api
+  recording_studio_admin_for :api, at: "/api"
+  recording_studio_admin_for :admin_api, at: "/admin/api"
+  recording_studio_admin_for :admin_operations_api, at: "/admin/api/operations"
 
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.

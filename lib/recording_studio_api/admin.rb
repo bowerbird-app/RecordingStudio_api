@@ -8,7 +8,7 @@ end
 
 module RecordingStudioApi
   module Admin
-    MINIMUM_VERSION = "2.19.0"
+    MINIMUM_VERSION = "2.34.0"
 
     def self.ensure_supported_version!
       return unless defined?(::RecordingStudioAdmin::VERSION)

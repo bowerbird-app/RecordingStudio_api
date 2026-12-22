@@ -64,7 +64,7 @@ module RecordingStudioApi
 
       def add_api_route
         user_api_names.each do |api_name|
-          route %(recording_studio_admin_for :#{user_surface_key(api_name)}, at: "#{surface_path(options[:api_mount_path], api_name)}", root_section: :#{user_section_key(api_name)})
+          route %(recording_studio_admin_for :#{user_surface_key(api_name)}, at: "#{surface_path(options[:api_mount_path], api_name)}")
         end
       end
 
@@ -72,7 +72,7 @@ module RecordingStudioApi
         return if admin_root_names.empty?
 
         admin_api_names.each do |api_name|
-          route %(recording_studio_admin_for :#{admin_surface_key(api_name)}, at: "#{surface_path(options[:admin_api_mount_path], api_name)}", root_section: :#{admin_section_key(api_name)})
+          route %(recording_studio_admin_for :#{admin_surface_key(api_name)}, at: "#{surface_path(options[:admin_api_mount_path], api_name)}")
         end
       end
 

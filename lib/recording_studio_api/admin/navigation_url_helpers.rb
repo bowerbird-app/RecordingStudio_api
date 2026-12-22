@@ -12,9 +12,6 @@ module RecordingStudioApi
         query.present? ? "#{path}?#{query.to_query}" : path
       end
 
-      # Hosts mount Admin at their own path. A surface whose root section matches
-      # the API section is that mount. The engine list is the fallback when Admin
-      # is not mounted.
       def api_keys_finish_path(controller, api_key)
         section_key = ApiSectionFactory.user_section_key(api_key)
         mounted_screen_path(section_key, "api_keys") || controller.api_clients_path
@@ -35,7 +32,7 @@ module RecordingStudioApi
         return unless defined?(::RecordingStudioAdmin)
 
         surface = ::RecordingStudioAdmin.configuration.surfaces.values.find do |candidate|
-          candidate.root_section.to_s == section_key.to_s && candidate.path.present?
+          candidate.key.to_s == section_key.to_s && candidate.path.present?
         end
         return if surface.nil?
 

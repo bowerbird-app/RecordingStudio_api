@@ -63,6 +63,7 @@ module RecordingStudioApi
                   :rate_limit_api_write_requests,
                   :rate_limit_api_write_period_seconds,
                   :api_request_logging_enabled,
+                  :admin_error_notifications_enabled,
                   :api_request_logging_payload_mode,
                   :api_request_logging_delivery,
                   :api_request_logging_batch_size,
@@ -145,6 +146,7 @@ module RecordingStudioApi
       @rate_limit_api_write_requests = 30
       @rate_limit_api_write_period_seconds = 60
       @api_request_logging_enabled = false
+      @admin_error_notifications_enabled = true
       @api_request_logging_payload_mode = "metadata_only"
       @api_request_logging_delivery = "sync"
       @api_request_logging_batch_size = 25
@@ -217,6 +219,7 @@ module RecordingStudioApi
         rate_limit_api_write_requests: rate_limit_api_write_requests,
         rate_limit_api_write_period_seconds: rate_limit_api_write_period_seconds,
         api_request_logging_enabled: api_request_logging_enabled,
+        admin_error_notifications_enabled: admin_error_notifications_enabled,
         api_request_logging_payload_mode: api_request_logging_payload_mode,
         api_request_logging_delivery: api_request_logging_delivery,
         api_request_logging_batch_size: api_request_logging_batch_size,

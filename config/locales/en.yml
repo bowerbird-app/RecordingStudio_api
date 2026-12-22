@@ -1,0 +1,9 @@
+en:
+  recording_studio_api:
+    notifications:
+      api_server_error:
+        label: API server error
+        description: An API request failed on the server.
+        title: API request failed
+        body: "%{method} %{path} on the %{api} API returned %{status}."
+        trigger: When an API request returns a server error or raises.

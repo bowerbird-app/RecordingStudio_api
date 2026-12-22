@@ -17,16 +17,16 @@ class RecordingStudioAdminSelectFilterDefaultTest < Minitest::Test
     assert_nil status_filter.normalize(status: "")
   end
 
-  def test_loaded_admin_older_than_2_19_raises
+  def test_loaded_admin_older_than_2_34_raises
     version = RecordingStudioAdmin.send(:remove_const, :VERSION)
-    RecordingStudioAdmin.const_set(:VERSION, "2.18.0")
+    RecordingStudioAdmin.const_set(:VERSION, "2.33.1")
 
     error = assert_raises(RecordingStudioApi::ConfigurationError) do
       RecordingStudioApi::Admin.ensure_supported_version!
     end
 
-    assert_match(/2\.19\.0 or newer is required/, error.message)
-    assert_match(/loaded 2\.18\.0/, error.message)
+    assert_match(/2\.34\.0 or newer is required/, error.message)
+    assert_match(/loaded 2\.33\.1/, error.message)
   ensure
     RecordingStudioAdmin.send(:remove_const, :VERSION) if RecordingStudioAdmin.const_defined?(:VERSION, false)
     RecordingStudioAdmin.const_set(:VERSION, version)

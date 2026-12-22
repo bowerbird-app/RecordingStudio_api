@@ -166,7 +166,7 @@ class InstallGeneratorTest < Minitest::Test
       generator.add_api_route
     end
 
-    assert_equal ['recording_studio_admin_for :api, at: "/api", root_section: :api'], routes
+    assert_equal ['recording_studio_admin_for :api, at: "/api"'], routes
   end
 
   def test_admin_screens_generator_wires_user_api_sections
@@ -239,10 +239,10 @@ class InstallGeneratorTest < Minitest::Test
       generator.add_admin_api_routes
     end
 
-    assert_includes routes, 'recording_studio_admin_for :api, at: "/api", root_section: :api'
-    refute_includes routes, 'recording_studio_admin_for :operations_api, at: "/api/operations", root_section: :operations_api'
-    assert_includes routes, 'recording_studio_admin_for :admin_api, at: "/admin/api", root_section: :admin_api'
-    assert_includes routes, 'recording_studio_admin_for :admin_operations_api, at: "/admin/api/operations", root_section: :admin_operations_api'
+    assert_includes routes, 'recording_studio_admin_for :api, at: "/api"'
+    refute_includes routes, 'recording_studio_admin_for :operations_api, at: "/api/operations"'
+    assert_includes routes, 'recording_studio_admin_for :admin_api, at: "/admin/api"'
+    assert_includes routes, 'recording_studio_admin_for :admin_operations_api, at: "/admin/api/operations"'
   end
 
   def test_admin_screens_generator_rejects_unconfigured_apis
@@ -272,8 +272,8 @@ class InstallGeneratorTest < Minitest::Test
       generator.add_admin_api_routes
     end
 
-    assert_includes routes, 'recording_studio_admin_for :operations_api, at: "/api/operations", root_section: :operations_api'
-    assert_includes routes, 'recording_studio_admin_for :admin_operations_api, at: "/admin/api/operations", root_section: :admin_operations_api'
+    assert_includes routes, 'recording_studio_admin_for :operations_api, at: "/api/operations"'
+    assert_includes routes, 'recording_studio_admin_for :admin_operations_api, at: "/admin/api/operations"'
   end
 
   def test_admin_screens_generator_canonicalizes_api_names
@@ -290,7 +290,7 @@ class InstallGeneratorTest < Minitest::Test
     end
 
     assert_equal [
-      'recording_studio_admin_for :admin_partner_portal_api, at: "/admin/api/partner_portal", root_section: :admin_partner_portal_api'
+      'recording_studio_admin_for :admin_partner_portal_api, at: "/admin/api/partner_portal"'
     ], routes
   end
 
