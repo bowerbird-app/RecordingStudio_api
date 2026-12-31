@@ -1,5 +1,17 @@
 # Upgrading RecordingStudioApi
 
+## Upgrading to 1.34.0
+
+Dependency pins only. JSON API routes, authentication, and payloads are unchanged. No migration in this gem. Gemspec ranges stay the same. Metrics `0.12.0` updates the OpenAPI `from` query description.
+
+1. Bump the host gem to `1.34.0`.
+2. Development and dummy pins move to Recording Studio `~> 7.17` / `v7.17.0`, Accessible `~> 0.71` / `v0.71.0`, Admin `~> 2.34` / `v2.34.1`, Notifications `~> 0.32` / `v0.32.2`, Logs `~> 0.10` / `v0.10.0`, Metrics `~> 0.12` / `v0.12.0`, Orderable `~> 0.12` / `v0.13.0`, Trashable `~> 1.3` / `v1.4.0`, Icons `~> 0.6` / `v0.6.0`, Moveable `~> 6.1` / `v6.2.0`, Root Switchable `~> 0.23` / `v0.23.0`, Cache `~> 0.11` / `v0.11.0`, and FlatPack `~> 0.5` / `v0.5.42`.
+3. Hosts on API `1.26` or newer still need `config.root_type` (for example `"Workspace"`) and must not set `api_management_authorization_required`.
+4. Compare [v1.33.0...v1.34.0](https://github.com/bowerbird-app/RecordingStudio_api/compare/v1.33.0...v1.34.0).
+
+If you are still on `1.33.0` or older, complete
+[Upgrading to 1.33.0](#upgrading-to-1330) first.
+
 ## Upgrading to 1.33.0
 
 Admin error notifications are optional. JSON API routes, authentication, and payloads are unchanged. No migration in this gem.

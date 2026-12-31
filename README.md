@@ -4,12 +4,12 @@
 
 `RecordingStudioApi` is a mountable Rails engine that provides authenticated, capability-backed JSON APIs for Recording Studio addons.
 
-Companion pins on current main: Trashable `>= 0.17.0, < 2.0` / `~> 1.3` / `v1.3.0`
-(query-only), Admin `~> 2.34` / `v2.34.0` (development and dummy only), Notifications `~> 0.32` / `v0.32.0` (development and dummy only), Orderable `~> 0.12` / `v0.12.4` (development and dummy only), Moveable `>= 5.0, < 7.0` / `~> 6.1` / `v6.1.0`, Root Switchable
-`~> 0.17` / `v0.17.0`, Cache `~> 0.8` / `v0.8.0` (development/test), Icons `~> 0.5` / `v0.5.0`, Accessible `>= 0.50.0, < 2.0`
-(`~> 0.58`, `tag: v0.58.0`), RecordingStudio `~> 7.8` / `v7.8.0`
-(`>= 7.7.0, < 8.0`), Flatpack `~> 0.5` (`>= 0.1.356, < 2.0`; development and dummy Gemfile `v0.5.26`),
-Metrics `~> 0.10` / `v0.10.0` (`>= 0.9.0, < 2.0`), Logs `~> 0.9` / `v0.9.0` (`>= 0.8.0, < 2.0`). Recording Studio MCP `v0.17.0`
+Companion pins on current main: Trashable `>= 0.17.0, < 2.0` / `~> 1.3` / `v1.4.0`
+(query-only), Admin `~> 2.34` / `v2.34.1` (development and dummy only), Notifications `~> 0.32` / `v0.32.2` (development and dummy only), Orderable `~> 0.12` / `v0.13.0` (development and dummy only), Moveable `>= 5.0, < 7.0` / `~> 6.1` / `v6.2.0`, Root Switchable
+`~> 0.23` / `v0.23.0`, Cache `~> 0.11` / `v0.11.0` (development/test), Icons `~> 0.6` / `v0.6.0`, Accessible `>= 0.50.0, < 2.0`
+(`~> 0.71`, `tag: v0.71.0`), RecordingStudio `~> 7.17` / `v7.17.0`
+(`>= 7.7.0, < 8.0`), Flatpack `~> 0.5` (`>= 0.1.356, < 2.0`; development and dummy Gemfile `v0.5.42`),
+Metrics `~> 0.12` / `v0.12.0` (`>= 0.9.0, < 2.0`), Logs `~> 0.10` / `v0.10.0` (`>= 0.8.0, < 2.0`). Recording Studio MCP `v0.17.0`
 allows this gem at `>= 0.11.0, < 0.12`, so it cannot take `0.12.0` or `0.13.0` until
 MCP widens that pin. Recording Studio Oauth `v0.12.2`
 allows `>= 0.5.2, < 0.12`. For Trashable query-only keep/trash helpers in
@@ -1924,8 +1924,8 @@ with Draft off to load a new pack. See
 | Rails           | ~> 8.1.1 |
 | PostgreSQL      | 16      |
 | TailwindCSS     | 4       |
-| RecordingStudio | v7.8.0 (pinned in `test/dummy/Gemfile`) |
-| FlatPack        | v0.5.26 (pinned in `test/dummy/Gemfile`) |
+| RecordingStudio | v7.17.0 (pinned in `test/dummy/Gemfile`) |
+| FlatPack        | v0.5.42 (pinned in `test/dummy/Gemfile`) |
 | Devise          | latest  |
 
 ## Documentation
