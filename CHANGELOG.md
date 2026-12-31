@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.34.0] - 2026-12-31
+
+### Changed
+- Development and dummy Gemfiles pin Recording Studio `~> 7.17` / `v7.17.0`, Accessible `~> 0.71` / `v0.71.0`, Admin `~> 2.34` / `v2.34.1`, Notifications `~> 0.32` / `v0.32.2`, Logs `~> 0.10` / `v0.10.0`, Metrics `~> 0.12` / `v0.12.0`, Orderable `~> 0.12` / `v0.13.0`, Trashable `~> 1.3` / `v1.4.0`, Icons `~> 0.6` / `v0.6.0`, Moveable `~> 6.1` / `v6.2.0`, Root Switchable `~> 0.23` / `v0.23.0`, Cache `~> 0.11` / `v0.11.0`, and FlatPack `~> 0.5` / `v0.5.42`. Admin, Notifications, Orderable, and Cache stay development and dummy pins. Gemspec runtime ranges are unchanged. JSON API routes, auth, and payloads stay the same. Metrics `0.12.0` updates the OpenAPI `from` query description to `Alias for \`start\`. Must match \`start\` when both are sent.`
+- Security: lockfile-only dependency updates (action_text-trix 2.1.21, bootsnap 1.27.1, brakeman 8.1.1, crass 1.0.10, image_processing 2.3.4, kamal 2.13.0, nokogiri 1.20.0, puma 8.2.1, rack 3.2.9, rdoc 8.2.0, rubyzip 3.10.2, simplecov 1.3.3, websocket-driver 0.9.2). Dummy `image_processing` pin loosened from `~> 1.2` to `~> 2.0` so the patched 2.x line can resolve. `.ruby-version` moves to `3.3.14`.
+
+### Upgrade notes
+- Bump to `1.34.0`. No API migration.
+- JSON API routes, auth, and payloads are unchanged.
+- Hosts that pin these companion gems should move to the tags above. Gemspec floors stay the same.
+- See [UPGRADING.md](UPGRADING.md).
+
 ## [1.33.0] - 2026-12-22
 
 ### Added
